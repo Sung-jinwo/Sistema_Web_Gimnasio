@@ -10,7 +10,7 @@ class SedeController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Sede::query();
+        $query = Sede::with('usuarios.roles');
 
         if ($request->has('search')) {
             $search = $request->search;

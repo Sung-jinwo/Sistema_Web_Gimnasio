@@ -115,7 +115,7 @@ class DashboardController extends Controller
             ->where('estado', '!=', Comision::ESTADO_ANULADA)
             ->sum('comision_final');
 
-        $cierresPendientes = Caja::where('estado', 'abierta')->count();
+        $cierresPendientes = Caja::where('estado', 'pendiente_cierre')->count();
 
         $asistenciasHoy = Asistencia::whereDate('visi_fecha', $hoy)->count();
 

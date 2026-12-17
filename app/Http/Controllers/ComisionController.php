@@ -25,7 +25,7 @@ class ComisionController extends Controller
     {
         $this->authorize('viewAny', Comision::class);
 
-        $query = Comision::with(['usuario', 'venta.alumno', 'venta.producto']);
+        $query = Comision::query()->where('comision_final', '>', 0);
 
         if (! auth()->user()->hasRole('Administrador')) {
             $query->where('fkuser', auth()->id());
@@ -35,24 +35,57 @@ class ComisionController extends Controller
             $query->where('estado', $request->estado);
         }
 
-        if ($request->has('tipo') && $request->tipo) {
-            $query->where('tipo', $request->tipo);
-        }
         if ($request->filled('empleado')) {
             $query->where('fkuser', $request->integer('empleado'));
         }
+        if ($request->filled('fecha')) {
+            $query->whereDate('created_at', $request->date('fecha'));
+        }
 
-        $comisiones = $query->orderByDesc('created_at')->paginate(15);
+        $totales = (clone $query)
+            ->selectRaw('COALESCE(SUM(comision_base), 0) as total_base')
+            ->selectRaw('COALESCE(SUM(penalizacion), 0) as total_penalizaciones')
+            ->selectRaw('COALESCE(SUM(comision_final), 0) as total_final')
+            ->first();
 
         $resumen = [
-            'total_base' => $comisiones->sum('comision_base'),
-            'total_penalizaciones' => $comisiones->sum('penalizacion'),
-            'total_final' => $comisiones->sum('comision_final'),
+            'total_base' => (float) $totales->total_base,
+            'total_penalizaciones' => (float) $totales->total_penalizaciones,
+            'total_final' => (float) $totales->total_final,
         ];
+
+        $gruposEmpleados = (clone $query)
+            ->selectRaw('fkuser, COUNT(*) as cantidad')
+            ->selectRaw('SUM(comision_base) as total_base')
+            ->selectRaw('SUM(penalizacion) as total_penalizaciones')
+            ->selectRaw('SUM(comision_final) as total_final')
+            ->groupBy('fkuser')
+            ->orderByDesc('total_final')
+            ->paginate(15)
+            ->withQueryString();
+
+        $empleadosPagina = $gruposEmpleados->getCollection()->pluck('fkuser');
+        $usuarios = User::whereIn('id', $empleadosPagina)->get()->keyBy('id');
+        $detalles = (clone $query)
+            ->with(['usuario', 'venta.alumno', 'venta.producto'])
+            ->whereIn('fkuser', $empleadosPagina)
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('fkuser');
+
+        $gruposEmpleados->setCollection($gruposEmpleados->getCollection()->map(fn ($grupo) => [
+            'fkuser' => (int) $grupo->fkuser,
+            'usuario' => $usuarios->get($grupo->fkuser),
+            'cantidad' => (int) $grupo->cantidad,
+            'total_base' => (float) $grupo->total_base,
+            'total_penalizaciones' => (float) $grupo->total_penalizaciones,
+            'total_final' => (float) $grupo->total_final,
+            'comisiones' => $detalles->get($grupo->fkuser, collect()),
+        ]));
 
         if ($request->expectsJson()) {
             return response()->json([
-                'comisiones' => $comisiones,
+                'grupos_empleados' => $gruposEmpleados,
                 'resumen' => $resumen,
             ]);
         }
@@ -60,7 +93,7 @@ class ComisionController extends Controller
         $empleados = User::whereHas('comisiones')->orderBy('name')->get(['id', 'name']);
         $metodosPago = \App\Models\MetodoPago::orderBy('metod_nombre')->get(['id_metod', 'metod_nombre']);
 
-        return view('comisiones.index', compact('comisiones', 'resumen', 'empleados', 'metodosPago'));
+        return view('comisiones.index', compact('gruposEmpleados', 'resumen', 'empleados', 'metodosPago'));
     }
 
     public function misComisiones(Request $request)
@@ -101,6 +134,12 @@ class ComisionController extends Controller
             ? \App\Models\MetodoPago::orderBy('metod_nombre')->get(['id_metod', 'metod_nombre'])
             : collect();
 
+        $comisionesDelDia = Comision::with(['venta.alumno', 'venta.producto'])
+            ->where('fkuser', $comision->fkuser)
+            ->whereDate('created_at', $comision->created_at->toDateString())
+            ->orderByDesc('created_at')
+            ->get();
+
         if (request()->expectsJson()) {
             return response()->json([
                 'comision' => $comision,
@@ -108,7 +147,7 @@ class ComisionController extends Controller
             ]);
         }
 
-        return view('comisiones.show', compact('comision', 'calculo', 'metodosPago'));
+        return view('comisiones.show', compact('comision', 'calculo', 'metodosPago', 'comisionesDelDia'));
     }
 
     public function aprobar(Request $request, $id)
@@ -127,6 +166,11 @@ class ComisionController extends Controller
                 'message' => 'Comisión aprobada. Queda pendiente de liquidación.',
                 'comision' => $comision,
             ]);
+        }
+
+        if ($request->filled('redirect_to')) {
+            return redirect()->to($request->input('redirect_to'))
+                ->with('success', 'Comisión aprobada. Queda pendiente de liquidación.');
         }
 
         return back()->with('success', 'Comisión aprobada. Queda pendiente de liquidación.');
@@ -154,6 +198,11 @@ class ComisionController extends Controller
                 'message' => 'Comisión observada.',
                 'comision' => $comision,
             ]);
+        }
+
+        if ($request->filled('redirect_to')) {
+            return redirect()->to($request->input('redirect_to'))
+                ->with('success', 'Comisión observada.');
         }
 
         return back()->with('success', 'Comisión observada.');

@@ -12,7 +12,7 @@ class AlumnoFactory extends Factory
     public function definition(): array
     {
         return [
-            'alum_codigo' => 'ALU'.$this->faker->unique()->numberBetween(1000, 9999),
+            'alum_codigo' => 'ALU'.str_pad((string) $this->faker->unique()->numberBetween(1, 999999), 6, '0', STR_PAD_LEFT),
             'alum_nombre' => $this->faker->firstName,
             'alum_apellido' => $this->faker->lastName,
             'alum_numDoc' => $this->faker->unique()->numerify('########'),

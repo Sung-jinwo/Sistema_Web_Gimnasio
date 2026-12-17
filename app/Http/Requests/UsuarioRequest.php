@@ -27,9 +27,15 @@ class UsuarioRequest extends FormRequest
             'email' => 'required|email|unique:users,email'.($id ? ','.$id : ''),
             'password' => 'required|min:6',
             'role' => 'required|string|exists:roles,name',
-            'fksede' => 'required|exists:sedes,id_sede',
             'telefono' => 'nullable|string|max:20',
         ];
+
+        // Solo los usuarios con rol Local pertenecen a una sede.
+        if ($this->input('role') === 'Local') {
+            $rules['fksede'] = 'required|exists:sedes,id_sede';
+        } else {
+            $rules['fksede'] = 'nullable|exists:sedes,id_sede';
+        }
 
         if ($id) {
             $rules['password'] = 'nullable|min:6';

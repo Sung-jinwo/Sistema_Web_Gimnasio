@@ -29,7 +29,7 @@ class FollowUpService
     public function obtenerVencidos(array $filtros = [], $usuario = null)
     {
         $query = MembresiaAlumno::with(['alumno.sede', 'membresia'])
-            ->where('estado', 'activa');
+            ->whereIn('estado', ['activa', 'vencida']);
 
         $this->aplicarAlcance($query, $filtros, $usuario);
 
@@ -77,11 +77,17 @@ class FollowUpService
 
     private function aplicarAlcance(Builder $query, array $filtros, $usuario): void
     {
-        if ($usuario && ! $usuario->hasRole('Administrador')) {
+        if ($usuario && $usuario->hasRole('Local') && $usuario->fksede) {
             $query->whereHas('alumno', function ($alumnos) use ($usuario) {
                 $alumnos->where('fksede', $usuario->fksede)
                     ->where('fkuser', $usuario->id);
             });
+
+            return;
+        }
+
+        if ($usuario && $usuario->hasRole('Redes')) {
+            $query->whereHas('alumno', fn ($alumnos) => $alumnos->where('fkuser', $usuario->id));
 
             return;
         }

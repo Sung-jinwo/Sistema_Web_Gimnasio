@@ -85,7 +85,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-lg shadow p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-4">Accesos Rapidos</h3>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <a href="{{ route('alumnos.create') }}" class="flex items-center gap-3 p-4 rounded-lg border border-gray-200 hover:border-pink-600 hover:bg-pink-600/5 transition-colors">
                     <i class="fas fa-user-plus text-pink-600"></i>
                     <span class="text-sm font-medium text-gray-700">Nuevo Alumno</span>

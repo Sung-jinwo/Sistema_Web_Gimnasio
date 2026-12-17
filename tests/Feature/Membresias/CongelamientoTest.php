@@ -35,7 +35,7 @@ class CongelamientoTest extends TestCase
     private function membresiaVigente(bool $permiteCongelar = true, int $diasRestantes = 30): MembresiaAlumno
     {
         $alumno = Alumno::factory()->create(['fksede' => $this->sede->id_sede, 'fkuser' => $this->admin->id]);
-        $plan = Membresia::factory()->create(['mem_duracion' => 30, 'permite_congelamiento' => $permiteCongelar]);
+        $plan = Membresia::factory()->create(['mem_duracion' => 200, 'permite_congelamiento' => $permiteCongelar]);
 
         return MembresiaAlumno::create([
             'fkalumno' => $alumno->id_alumno,
@@ -47,13 +47,23 @@ class CongelamientoTest extends TestCase
         ]);
     }
 
-    public function test_plan_permite_congelamiento_sin_importar_duracion(): void
+    public function test_congelamiento_solo_para_membresias_mayores_a_6_meses(): void
     {
-        $corta = Membresia::factory()->create(['mem_duracion' => 1, 'permite_congelamiento' => true]);
-        $larga = Membresia::factory()->create(['mem_duracion' => 365, 'permite_congelamiento' => false]);
+        $servicio = app(\App\Services\CongelamientoService::class);
 
+        // Plan corto con checkbox: NO se puede congelar (duración <= 6 meses).
+        $corta = Membresia::factory()->create(['mem_duracion' => 30, 'permite_congelamiento' => true]);
         $this->assertTrue((bool) $corta->permite_congelamiento);
-        $this->assertFalse((bool) $larga->permite_congelamiento);
+        $this->assertFalse($servicio->esMembresiaLarga($corta));
+
+        // Plan largo sin checkbox: NO se puede congelar (falta el permiso del plan).
+        $largaSinPermiso = Membresia::factory()->create(['mem_duracion' => 365, 'permite_congelamiento' => false]);
+        $this->assertFalse((bool) $largaSinPermiso->permite_congelamiento);
+        $this->assertTrue($servicio->esMembresiaLarga($largaSinPermiso));
+
+        // Plan largo con checkbox: SÍ se puede congelar.
+        $largaConPermiso = Membresia::factory()->create(['mem_duracion' => 365, 'permite_congelamiento' => true]);
+        $this->assertTrue($servicio->esMembresiaLarga($largaConPermiso));
     }
 
     public function test_programar_extiende_vencimiento_de_forma_inclusiva(): void

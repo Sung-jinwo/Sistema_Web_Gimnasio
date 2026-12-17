@@ -3,9 +3,8 @@
 @section('content')
 @section('page-title','Catálogo de membresías')
 @section('page-subtitle','Planes por duración o por fechas fijas')
-<div id="membresiasRoot" x-data="{ showCreateModal: false, showEditModal: false }" class="w-full space-y-5">
+<div id="membresiasRoot" x-data="{ showCreateModal: {{ $errors->any() ? 'true' : 'false' }}, showEditModal: false }" class="w-full space-y-5">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Catálogo de Membresías</h1>
         @can('create', App\Models\Membresia::class)
             <button type="button" @click="showCreateModal = true" class="inline-flex items-center px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
                 <i class="fas fa-plus mr-2"></i> Nueva Membresía
@@ -14,7 +13,7 @@
     </div>
 
     <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
-        <form method="GET" action="{{ route('membresias.index') }}" class="flex flex-col sm:flex-row gap-3">
+        <form method="GET" action="{{ route('membresias.index') }}" class="flex flex-col sm:flex-row gap-3 pt-4">
             <select name="mem_categoria" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <option value="">Todas las categorías</option>
                 <option value="Regular" {{ request('mem_categoria') === 'Regular' ? 'selected' : '' }}>Regular</option>
@@ -110,7 +109,7 @@
     </div>
 
     @can('create', App\Models\Membresia::class)
-    <x-modal-form show="showCreateModal" title="Nueva Membresía" subtitle="Complete los datos del plan" icon='<i class="fas fa-award text-white"></i>' size="lg" headerColor="purple">
+    <x-modal-form show="showCreateModal" title="Nueva Membresía" subtitle="Complete los datos del plan" icon='<i class="fas fa-award text-white"></i>' size="lg" headerColor="pink">
         <form id="createForm" method="POST" action="{{ route('membresias.store') }}" class="space-y-4">
             @csrf
             <div>
@@ -192,11 +191,11 @@
                 Permite congelamiento (cualquier duración)
             </label>
 
-            <div class="flex gap-3 pt-4">
-                <button type="button" @click="showCreateModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showCreateModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
                     Cancelar
                 </button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
                     Guardar
                 </button>
             </div>
@@ -206,7 +205,7 @@
 
     {{-- El modal de edición se renderiza si puede crear O editar: editMembresia() lo necesita aunque no tenga crear. --}}
     @if(auth()->user()->can('create', App\Models\Membresia::class) || auth()->user()->can('membresias.editar'))
-    <x-modal-form show="showEditModal" title="Editar Membresía" subtitle="Modifique los datos del plan" icon='<i class="fas fa-edit text-white"></i>' size="lg" headerColor="blue">
+    <x-modal-form show="showEditModal" title="Editar Membresía" subtitle="Modifique los datos del plan" icon='<i class="fas fa-edit text-white"></i>' size="lg" headerColor="pink">
         <form id="editForm" method="POST" class="space-y-4">
             @csrf
             @method('PUT')
@@ -289,11 +288,11 @@
                 Permite congelamiento (cualquier duración)
             </label>
 
-            <div class="flex gap-3 pt-4">
-                <button type="button" @click="showEditModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showEditModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
                     Cancelar
                 </button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
                     Actualizar
                 </button>
             </div>

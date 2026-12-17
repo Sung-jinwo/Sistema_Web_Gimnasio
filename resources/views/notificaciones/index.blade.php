@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Notificaciones')
+@section('page-title', 'Notificaciones')
+@section('page-subtitle', 'Centro de avisos del sistema')
 
 @section('content')
 <div class="container mx-auto px-4 py-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Notificaciones</h1>
         @if($totalNoLeidas > 0)
             <form action="{{ route('notificaciones.marcar-todas') }}" method="POST">
                 @csrf
@@ -18,7 +18,7 @@
 
     <div class="bg-white rounded-lg shadow-sm mb-4">
         <div class="p-4 border-b border-gray-200">
-            <form method="GET" action="{{ route('notificaciones.index') }}" class="flex flex-col sm:flex-row gap-3">
+            <form method="GET" action="{{ route('notificaciones.index') }}" class="flex flex-col sm:flex-row gap-3 pt-4">
                 <label class="inline-flex items-center">
                     <input type="checkbox" name="solo_no_leidas" value="1" 
                            {{ request('solo_no_leidas') ? 'checked' : '' }}

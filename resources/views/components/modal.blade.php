@@ -24,13 +24,14 @@
         x-transition:leave-end="opacity-0 translate-y-2 scale-95"
         class="sigg-modal-panel bg-white rounded-lg w-full {{ $getSizeClass() }} shadow-lg max-h-[90dvh] overflow-hidden flex flex-col">
         @if($title)
-            <div class="px-6 py-4 border-b border-gray-200 flex-shrink-0">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-lg font-bold text-gray-900">{{ $title }}</h3>
+            <div class="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-200 flex-shrink-0">
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="text-base sm:text-lg font-bold text-gray-900 min-w-0 break-words">{{ $title }}</h3>
                     @if($dismissible)
                         <button 
                             @click="{{ $show }} = false"
-                            class="text-gray-400 hover:text-gray-600 transition-colors">
+                            aria-label="Cerrar modal"
+                            class="shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                             </svg>
@@ -40,12 +41,12 @@
             </div>
         @endif
 
-        <div class="p-6 overflow-y-auto flex-1 min-h-0">
+        <div class="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
             {{ $slot }}
         </div>
 
         @isset($footer)
-            <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 rounded-b-lg flex-shrink-0">
+            <div class="px-4 sm:px-6 py-3 sm:py-4 border-t border-gray-200 bg-gray-50 rounded-b-lg flex-shrink-0">
                 {{ $footer }}
             </div>
         @endisset

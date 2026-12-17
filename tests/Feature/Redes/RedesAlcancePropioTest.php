@@ -91,7 +91,7 @@ class RedesAlcancePropioTest extends TestCase
         $this->actingAs($this->redes)->get(route('comisiones.show', $ajena))->assertForbidden();
     }
 
-    public function test_redes_no_puede_cerrar_caja_ajena_y_si_la_propia(): void
+    public function test_redes_no_puede_cerrar_ninguna_caja(): void
     {
         $propia = \App\Models\Caja::where('fkuser', $this->redes->id)->where('estado', 'abierta')->firstOrFail();
         $ajena = $this->abrirCajaPara($this->otroRedes, $this->sede->id_sede);
@@ -99,9 +99,9 @@ class RedesAlcancePropioTest extends TestCase
         $this->actingAs($this->redes)->post(route('caja.cierre', $ajena), ['declarados' => [$this->metodo->id_metod => 0]])
             ->assertForbidden();
 
-        $this->actingAs($this->redes)->post(route('caja.cierre', $propia), ['declarados' => [$this->metodo->id_metod => 0]])
-            ->assertRedirect(route('caja.index'));
-        $this->assertSame('pendiente_revision', $propia->fresh()->estado);
+        $this->actingAs($this->redes)->post(route('caja.cierre', $propia), ['monto_entregado' => 0])
+            ->assertForbidden();
+        $this->assertSame('abierta', $propia->fresh()->estado);
     }
 
     public function test_dashboard_redes_muestra_totales_propios(): void

@@ -26,9 +26,15 @@ class RolePermissionSeeder extends Seeder
             'membresias.congelar',
             'membresias.ajustar_vigencia',
 
+            'eventos.ver',
+            'eventos.crear',
+            'eventos.editar',
+            'eventos.eliminar',
+
             'productos.ver',
             'productos.crear',
             'productos.editar',
+            'productos.stock',
 
             'ventas.ver',
             'ventas.crear',
@@ -82,7 +88,9 @@ class RolePermissionSeeder extends Seeder
         $local->syncPermissions([
             'alumnos.ver', 'alumnos.crear', 'alumnos.editar', 'alumnos.reportar',
             'membresias.ver',
+            'eventos.ver', 'eventos.crear', 'eventos.editar',
             'productos.ver',
+            'productos.stock',
             'ventas.ver', 'ventas.crear',
             'pagos.ver', 'pagos.crear',
             'cobranza.ver', 'cobranza.abonar',
@@ -98,6 +106,8 @@ class RolePermissionSeeder extends Seeder
         $redes->syncPermissions([
             'alumnos.ver', 'alumnos.crear', 'alumnos.editar', 'alumnos.reportar',
             'membresias.ver',
+            'eventos.ver', 'eventos.crear',
+            'productos.ver',
             'ventas.ver', 'ventas.crear',
             'cobranza.ver', 'cobranza.abonar',
             'caja.ver', 'caja.abrir', 'caja.cerrar',

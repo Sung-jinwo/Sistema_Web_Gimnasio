@@ -65,6 +65,145 @@ class FlujoRevisionTest extends TestCase
         return Venta::latest('id_venta')->firstOrFail();
     }
 
+    private function crearComision(User $empleado, array $atributos = []): Comision
+    {
+        return Comision::create(array_merge([
+            'fkuser' => $empleado->id,
+            'monto' => 10,
+            'tipo' => 'venta',
+            'estado' => Comision::ESTADO_PENDIENTE_REVISION,
+            'comision_base' => 10,
+            'penalizacion' => 0,
+            'comision_final' => 10,
+        ], $atributos));
+    }
+
+    public function test_indice_agrupa_comisiones_por_empleado_con_totales_y_detalles(): void
+    {
+        $otroVendedor = User::factory()->create(['fksede' => $this->sede->id_sede]);
+        $otroVendedor->assignRole('Local');
+
+        $this->crearComision($this->vendedor, [
+            'monto' => 10,
+            'comision_base' => 10,
+            'penalizacion' => 1,
+            'comision_final' => 9,
+        ]);
+        $this->crearComision($this->vendedor, [
+            'monto' => 20,
+            'comision_base' => 20,
+            'penalizacion' => 2,
+            'comision_final' => 18,
+        ]);
+        $this->crearComision($otroVendedor, [
+            'monto' => 5,
+            'comision_base' => 5,
+            'comision_final' => 5,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('comisiones.index'))
+            ->assertOk()
+            ->assertViewHas('gruposEmpleados', function ($grupos) use ($otroVendedor) {
+                $this->assertCount(2, $grupos);
+
+                $grupoVendedor = $grupos->getCollection()->firstWhere('fkuser', $this->vendedor->id);
+                $this->assertNotNull($grupoVendedor);
+                $this->assertSame(2, $grupoVendedor['cantidad']);
+                $this->assertSame(30.0, $grupoVendedor['total_base']);
+                $this->assertSame(3.0, $grupoVendedor['total_penalizaciones']);
+                $this->assertSame(27.0, $grupoVendedor['total_final']);
+                $this->assertCount(2, $grupoVendedor['comisiones']);
+
+                $grupoOtro = $grupos->getCollection()->firstWhere('fkuser', $otroVendedor->id);
+                $this->assertNotNull($grupoOtro);
+                $this->assertSame(1, $grupoOtro['cantidad']);
+
+                return true;
+            });
+    }
+
+    public function test_indice_aplica_los_mismos_filtros_al_resumen_grupo_y_detalle(): void
+    {
+        $this->crearComision($this->vendedor, [
+            'monto' => 12,
+            'estado' => Comision::ESTADO_APROBADA,
+            'comision_base' => 12,
+            'penalizacion' => 1,
+            'comision_final' => 11,
+            'created_at' => today()->setTime(10, 0),
+        ]);
+        $this->crearComision($this->vendedor, [
+            'monto' => 8,
+            'estado' => Comision::ESTADO_PENDIENTE_REVISION,
+            'comision_base' => 8,
+            'comision_final' => 8,
+            'created_at' => today()->setTime(11, 0),
+        ]);
+        $this->crearComision($this->vendedor, [
+            'monto' => 4,
+            'estado' => Comision::ESTADO_APROBADA,
+            'comision_base' => 4,
+            'comision_final' => 4,
+            'created_at' => today()->subDay()->setTime(10, 0),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('comisiones.index', [
+                'estado' => Comision::ESTADO_APROBADA,
+                'fecha' => today()->format('Y-m-d'),
+            ]))
+            ->assertOk()
+            ->assertViewHas('resumen', function (array $resumen) {
+                $this->assertSame(12.0, $resumen['total_base']);
+                $this->assertSame(1.0, $resumen['total_penalizaciones']);
+                $this->assertSame(11.0, $resumen['total_final']);
+
+                return true;
+            })
+            ->assertViewHas('gruposEmpleados', function ($grupos) {
+                $this->assertSame(1, $grupos->total());
+                $grupo = $grupos->getCollection()->first();
+                $this->assertSame(1, $grupo['cantidad']);
+                $this->assertSame(12.0, $grupo['total_base']);
+                $this->assertSame(11.0, $grupo['total_final']);
+                $this->assertCount(1, $grupo['comisiones']);
+                $this->assertSame(Comision::ESTADO_APROBADA, $grupo['comisiones']->first()->estado);
+                $this->assertTrue($grupo['comisiones']->first()->created_at->isToday());
+
+                return true;
+            });
+    }
+
+    public function test_indice_renderiza_una_fila_por_empleado_y_detalles_dentro_del_modal(): void
+    {
+        $primera = $this->crearComision($this->vendedor);
+        $segunda = $this->crearComision($this->vendedor, [
+            'monto' => 20,
+            'comision_base' => 20,
+            'comision_final' => 20,
+        ]);
+
+        $html = $this->actingAs($this->admin)
+            ->get(route('comisiones.index'))
+            ->assertOk()
+            ->getContent();
+
+        $documento = new \DOMDocument;
+        @$documento->loadHTML($html);
+        $xpath = new \DOMXPath($documento);
+
+        $filasEmpleado = $xpath->query("//tr[@data-empleado-id='{$this->vendedor->id}']");
+        $filasDetalle = $xpath->query("//*[@data-empleado-detalle='{$this->vendedor->id}']//tr[@data-comision-id]");
+
+        $this->assertCount(1, $filasEmpleado);
+        $this->assertCount(2, $filasDetalle);
+        $this->assertStringContainsString('Detalle de comisiones', $html);
+        $this->assertStringNotContainsString('Por empleado y día', $html);
+        $this->assertStringContainsString('data-comision-id="'.$primera->id_comision.'"', $html);
+        $this->assertStringContainsString('data-comision-id="'.$segunda->id_comision.'"', $html);
+    }
+
     public function test_venta_completa_crea_comision_en_revision_en_su_caja(): void
     {
         $venta = $this->venderMembresia();
@@ -132,7 +271,7 @@ class FlujoRevisionTest extends TestCase
         // Anulada se considera resuelta y ya no bloquea.
         $comision->update(['estado' => 'anulada']);
         $this->actingAs($this->admin)->post(route('caja.aprobar', $caja))
-            ->assertRedirect(route('caja.index', ['caja' => $caja->id_caja]));
+            ->assertRedirect(route('caja.show', $caja));
         $this->assertSame('cerrada', $caja->fresh()->estado);
     }
 
@@ -254,7 +393,7 @@ class FlujoRevisionTest extends TestCase
         $this->actingAs($this->admin)->post(route('comisiones.aprobar', $comision))->assertRedirect();
 
         $this->actingAs($this->admin)->post(route('caja.aprobar', $caja))
-            ->assertRedirect(route('caja.index', ['caja' => $caja->id_caja]));
+            ->assertRedirect(route('caja.show', $caja));
 
         $detallesAntes = $caja->fresh()->detallesCierre()->pluck('monto_declarado', 'fkmetodo')->all();
         $this->assertSame('cerrada', $caja->fresh()->estado);
@@ -286,11 +425,11 @@ class FlujoRevisionTest extends TestCase
         $comision = $venta->comisiones()->firstOrFail();
 
         $this->actingAs($this->admin)->post(route('comisiones.aprobar', $comision))
-            ->assertSessionHasErrors('error');
+            ->assertSessionHas('success');
         $this->actingAs($this->admin)->post(route('comisiones.observar', $comision), [
             'motivo_observacion' => 'X',
-        ])->assertSessionHasErrors('error');
-        $this->assertSame('pendiente_revision', $comision->fresh()->estado);
+        ])->assertSessionHas('success');
+        $this->assertSame('observada', $comision->fresh()->estado);
     }
 
     public function test_aprobacion_por_lote_audita_cada_comision(): void

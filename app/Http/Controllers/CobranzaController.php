@@ -49,14 +49,12 @@ class CobranzaController extends Controller
                         ->whereDate('fecha_acordada', '<', today()));
             });
 
-        if (! auth()->user()->hasRole('Administrador')) {
+        if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
             $query->whereHas('venta', fn ($q) => $q->where('fksede', auth()->user()->fksede));
-
+        } elseif (auth()->user()->hasRole('Redes')) {
             // Redes solo ve las cuotas de lo que él mismo registró.
-            if (auth()->user()->hasRole('Redes')) {
-                $query->whereHas('venta', fn ($q) => $q->where('fkusers', auth()->id()));
-            }
-        } elseif ($request->filled('sede')) {
+            $query->whereHas('venta', fn ($q) => $q->where('fkusers', auth()->id()));
+        } elseif ($request->filled('sede') && auth()->user()->hasRole('Administrador')) {
             $query->whereHas('venta', fn ($q) => $q->where('fksede', $request->integer('sede')));
         }
 
@@ -71,14 +69,12 @@ class CobranzaController extends Controller
 
         $query = Abono::with(['venta.alumno', 'venta.membresiaAlumno.membresia', 'metodo', 'user', 'sede']);
 
-        if (! auth()->user()->hasRole('Administrador')) {
+        if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
             $query->where('fksede', auth()->user()->fksede);
-
+        } elseif (auth()->user()->hasRole('Redes')) {
             // Redes solo ve los abonos que él mismo registró.
-            if (auth()->user()->hasRole('Redes')) {
-                $query->where('fkuser', auth()->id());
-            }
-        } elseif ($request->filled('sede')) {
+            $query->where('fkuser', auth()->id());
+        } elseif ($request->filled('sede') && auth()->user()->hasRole('Administrador')) {
             $query->where('fksede', $request->integer('sede'));
         }
 
@@ -115,14 +111,12 @@ class CobranzaController extends Controller
 
     private function aplicarFiltrosVenta($query, Request $request): void
     {
-        if (! auth()->user()->hasRole('Administrador')) {
+        if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
             $query->where('fksede', auth()->user()->fksede);
-
+        } elseif (auth()->user()->hasRole('Redes')) {
             // Redes solo gestiona los saldos de lo que él mismo registró.
-            if (auth()->user()->hasRole('Redes')) {
-                $query->where('fkusers', auth()->id());
-            }
-        } elseif ($request->filled('sede')) {
+            $query->where('fkusers', auth()->id());
+        } elseif ($request->filled('sede') && auth()->user()->hasRole('Administrador')) {
             $query->where('fksede', $request->integer('sede'));
         }
 

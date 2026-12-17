@@ -58,7 +58,7 @@ class CierreDiarioCajaTest extends TestCase
         ]);
     }
 
-    public function test_cola_muestra_pendientes_ordenados_por_antiguedad(): void
+    public function test_admin_filtra_historial_por_empleado_y_fecha_operativa(): void
     {
         $ayer = today()->subDay()->format('Y-m-d');
         $hoy = today()->format('Y-m-d');
@@ -66,20 +66,21 @@ class CierreDiarioCajaTest extends TestCase
         $nueva = $this->crearCaja($this->local, 'pendiente_revision', $hoy, 20);
         $abierta = $this->crearCaja($this->local, 'abierta', $hoy, 30);
 
-        // Por defecto solo pendientes de revisión, antiguos primero.
-        $json = $this->actingAs($this->admin)->getJson(route('caja.index'))->assertOk()->json();
-        $ids = collect($json['cajas']['data'])->pluck('id_caja')->all();
-        $this->assertSame([$vieja->id_caja, $nueva->id_caja], $ids);
+        $otro = User::factory()->create(['fksede' => $this->sede->id_sede, 'name' => 'Empleado fuera del filtro']);
+        $otro->assignRole('Local');
+        $cajaOtro = $this->crearCaja($otro, 'abierta', $hoy, 40);
 
-        $html = $this->actingAs($this->admin)->get(route('caja.index'))->assertOk()->getContent();
-        $this->assertStringContainsString('>Hoy<', $html);
-        $this->assertStringContainsString('>Ayer<', $html);
+        $respuesta = $this->actingAs($this->admin)->get(route('caja.index', [
+            'fecha' => $hoy,
+            'empleado' => $this->local->id,
+        ]));
 
-        // Filtro por fecha de hoy.
-        $jsonHoy = $this->actingAs($this->admin)->getJson(route('caja.index', ['fecha' => $hoy]))->assertOk()->json();
-        $this->assertSame([$nueva->id_caja], collect($jsonHoy['cajas']['data'])->pluck('id_caja')->all());
-        $htmlHoy = $this->actingAs($this->admin)->get(route('caja.index', ['fecha' => $hoy]))->assertOk()->getContent();
-        $this->assertStringContainsString('Ver pendientes', $htmlHoy);
+        $respuesta->assertOk()
+            ->assertSee(route('caja.show', $nueva), false)
+            ->assertSee(route('caja.show', $abierta), false)
+            ->assertDontSee(route('caja.show', $vieja), false)
+            ->assertDontSee(route('caja.show', $cajaOtro), false)
+            ->assertSee('value="'.$hoy.'"', false);
     }
 
     public function test_caja_del_dia_anterior_bloquea_operaciones_y_nueva_apertura(): void
@@ -94,30 +95,31 @@ class CierreDiarioCajaTest extends TestCase
         ])->assertSessionHasErrors('error');
 
         $this->post(route('caja.apertura'), ['monto_inicial' => 10])
-            ->assertSessionHasErrors('error');
+            ->assertRedirect(route('caja.index'));
 
         $this->assertSame('pendiente_cierre', $caja->fresh()->estado);
         $this->assertDatabaseCount('gastos', 0);
+        $this->assertEquals(1, Caja::where('fkuser', $this->local->id)->where('estado', 'abierta')->count());
     }
 
-    public function test_enviar_cierre_desbloquea_la_apertura_del_dia_siguiente_sin_aprobacion(): void
+    public function test_admin_cierra_la_caja_anterior_y_el_empleado_abre_la_del_dia_actual(): void
     {
         Carbon::setTestNow('2026-09-25 08:00:00');
         $caja = $this->caja('2026-09-24 09:00:00', 20);
 
-        $this->actingAs($this->local)->post(route('caja.cierre', $caja), [
-            'declarados' => [$this->efectivo->id_metod => 20, $this->yape->id_metod => 0],
-        ])->assertRedirect(route('caja.index'));
+        $this->actingAs($this->admin)->post(route('caja.cierre', $caja), [
+            'monto_entregado' => 20,
+        ])->assertRedirect(route('caja.show', $caja));
 
-        $this->assertSame('pendiente_revision', $caja->fresh()->estado);
-        $this->post(route('caja.apertura'), ['monto_inicial' => 30])
+        $this->assertSame('cerrada', $caja->fresh()->estado);
+        $this->actingAs($this->local)->post(route('caja.apertura'), ['monto_inicial' => 30])
             ->assertRedirect(route('caja.index'));
 
         $nueva = Caja::where('fkuser', $this->local->id)->where('estado', 'abierta')->firstOrFail();
         $this->assertSame('2026-09-25', $nueva->fecha_operativa->toDateString());
     }
 
-    public function test_concilia_monto_inicial_abonos_y_gastos_por_metodo(): void
+    public function test_cierre_concilia_monto_inicial_abonos_gastos_y_entrega_total(): void
     {
         Carbon::setTestNow('2026-09-25 20:00:00');
         $caja = $this->caja('2026-09-25 08:00:00', 100);
@@ -132,59 +134,48 @@ class CierreDiarioCajaTest extends TestCase
         $this->gasto($caja, $this->efectivo, 20, 'aprobado');
         $this->gasto($caja, $this->yape, 5, 'aprobado');
 
-        $this->actingAs($this->local)->post(route('caja.cierre', $caja), [
-            'declarados' => [$this->efectivo->id_metod => 125, $this->yape->id_metod => 25],
-        ])->assertRedirect(route('caja.index'));
-
-        $this->assertDatabaseHas('caja_cierre_detalles', [
-            'fkcaja' => $caja->id_caja, 'fkmetodo' => $this->efectivo->id_metod,
-            'monto_esperado' => 130, 'monto_declarado' => 125, 'diferencia' => 5,
-        ]);
-        $this->assertDatabaseHas('caja_cierre_detalles', [
-            'fkcaja' => $caja->id_caja, 'fkmetodo' => $this->yape->id_metod,
-            'monto_esperado' => 25, 'monto_declarado' => 25, 'diferencia' => 0,
-        ]);
-        $this->assertEquals(5, $caja->fresh()->diferencia);
-    }
-
-    public function test_admin_observa_empleado_reenvia_y_admin_aprueba(): void
-    {
-        Carbon::setTestNow('2026-09-25 20:00:00');
-        $caja = $this->caja('2026-09-25 08:00:00', 50);
-        $declarados = [$this->efectivo->id_metod => 40, $this->yape->id_metod => 0];
-
-        $this->actingAs($this->local)->post(route('caja.cierre', $caja), compact('declarados'));
-        $this->actingAs($this->admin)->post(route('caja.observar', $caja), [
-            'observacion_revision' => 'Recontar efectivo.',
-        ])->assertRedirect();
-        $this->assertSame('observada', $caja->fresh()->estado);
-
-        $this->actingAs($this->local)->post(route('caja.cierre', $caja), [
-            'declarados' => [$this->efectivo->id_metod => 50, $this->yape->id_metod => 0],
-        ])->assertRedirect(route('caja.index'));
-        $this->actingAs($this->admin)->post(route('caja.aprobar', $caja), [
-            'observacion_revision' => 'Conteo verificado.',
-        ])->assertRedirect();
+        $this->actingAs($this->admin)->post(route('caja.cierre', $caja), [
+            'monto_entregado' => 145,
+        ])->assertRedirect(route('caja.show', $caja));
 
         $caja->refresh();
-        $this->assertSame('cerrada', $caja->estado);
-        $this->assertSame($this->admin->id, $caja->revisada_por);
-        $this->assertSame('Conteo verificado.', $caja->observacion_revision);
+        $this->assertEquals(155, $caja->total_ingresos_esperado);
+        $this->assertEquals(145, $caja->monto_entregado);
+        $this->assertEquals(10, $caja->diferencia);
+        $this->assertDatabaseCount('caja_cierre_detalles', 0);
     }
 
-    public function test_empleado_no_ve_importes_esperados_antes_de_enviar(): void
+    public function test_comision_pendiente_de_revision_bloquea_el_cierre_administrativo(): void
+    {
+        $caja = $this->caja(now()->subHour()->format('Y-m-d H:i:s'), 50);
+        \App\Models\Comision::create([
+            'fkuser' => $this->local->id,
+            'fkcaja' => $caja->id_caja,
+            'monto' => 10,
+            'comision_base' => 10,
+            'penalizacion' => 0,
+            'comision_final' => 10,
+            'tipo' => 'venta',
+            'estado' => 'pendiente_revision',
+        ]);
+
+        $this->actingAs($this->admin)->post(route('caja.cierre', $caja), [
+            'monto_entregado' => 50,
+        ])->assertSessionHasErrors('caja');
+
+        $this->assertSame('abierta', $caja->fresh()->estado);
+    }
+
+    public function test_empleado_no_puede_enviar_el_cierre_de_su_caja(): void
     {
         Carbon::setTestNow('2026-09-25 20:00:00');
         $caja = $this->caja('2026-09-25 08:00:00', 50);
 
-        $this->actingAs($this->local)->get(route('caja.index'))
-            ->assertOk()
-            ->assertSee('Cuenta y declara cada método sin consultar el esperado')
-            ->assertDontSee('Total Esperado en Caja:');
+        $this->actingAs($this->local)->post(route('caja.cierre', $caja), [
+            'monto_entregado' => 50,
+        ])->assertForbidden();
 
-        $this->actingAs($this->admin)->get(route('caja.index', ['caja' => $caja->id_caja]))
-            ->assertOk()
-            ->assertSee('Total Esperado en Caja:');
+        $this->assertSame('abierta', $caja->fresh()->estado);
     }
 
     private function caja(string $apertura, float $montoInicial): Caja

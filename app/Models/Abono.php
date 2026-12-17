@@ -15,6 +15,7 @@ class Abono extends Model
     protected $casts = [
         'fecha_abono' => 'datetime',
         'monto' => 'decimal:2',
+        'recargo' => 'decimal:2',
     ];
 
     public function venta()

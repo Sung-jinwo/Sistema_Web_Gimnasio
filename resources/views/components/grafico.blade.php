@@ -12,7 +12,7 @@
                 <p class="text-sm font-medium">Sin datos en el periodo</p>
             </div>
         @else
-            <canvas data-grafico='@js($config())' @if($moneda) data-moneda="1" @endif></canvas>
+            <canvas data-grafico="{{ json_encode($config(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}" @if($moneda) data-moneda="1" @endif></canvas>
         @endif
     </div>
 </div>

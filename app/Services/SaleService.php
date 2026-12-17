@@ -6,6 +6,7 @@ use App\Models\Caja;
 use App\Models\DetalleVenta;
 use App\Models\Membresia;
 use App\Models\Producto;
+use App\Models\ProductoSede;
 use App\Models\Venta;
 use Illuminate\Support\Facades\DB;
 
@@ -31,12 +32,16 @@ class SaleService
             $items = $datos['detalles'] ?? [['fkproducto' => $datos['fkproducto'], 'cantidad' => $datos['cantidad'] ?? 1]];
             $productos = collect($items)->map(function ($item) use ($datos) {
                 $producto = Producto::lockForUpdate()->findOrFail($item['fkproducto']);
-                if (! $producto->prod_estado || (int) $producto->fksede !== (int) $datos['fksede']) {
+                $pivot = ProductoSede::where('fkproducto', $producto->id_productos)
+                    ->deSede($datos['fksede'])
+                    ->lockForUpdate()
+                    ->first();
+                if (! $producto->prod_estado || ! $pivot || ! $pivot->estado) {
                     throw new \InvalidArgumentException('El producto no está disponible para esta sede.');
                 }
-                $this->validarStockDisponible($producto, (int) $item['cantidad']);
+                $this->validarStockDisponible($producto, $pivot->stock, (int) $item['cantidad']);
 
-                return ['producto' => $producto, 'cantidad' => (int) $item['cantidad']];
+                return ['producto' => $producto, 'pivot' => $pivot, 'cantidad' => (int) $item['cantidad']];
             });
             $total = $productos->sum(fn ($item) => $item['producto']->prod_precio * $item['cantidad']);
             $cobros = $this->validarCobros($datos['cobros'], (float) $total, (bool) ($datos['pago_total_legacy'] ?? false));
@@ -71,7 +76,7 @@ class SaleService
 
             foreach ($productos as $item) {
                 DetalleVenta::create(['fkventa' => $venta->id_venta, 'fkproducto' => $item['producto']->id_productos, 'cantidad' => $item['cantidad'], 'precio_unitario' => $item['producto']->prod_precio, 'subtotal' => $item['producto']->prod_precio * $item['cantidad']]);
-                $this->actualizarStock($item['producto']->id_productos, $item['cantidad']);
+                $this->actualizarStock($item['pivot'], $item['cantidad']);
             }
 
             $this->paymentService->registrarCobroInicial($venta, $cobros->all(), $datos);
@@ -151,17 +156,16 @@ class SaleService
         return $this->crearVentaProducto($datos + ['tipo_venta' => 'rapida']);
     }
 
-    public function actualizarStock(int $productoId, int $cantidad): void
+    public function actualizarStock(ProductoSede $pivot, int $cantidad): void
     {
-        $producto = Producto::findOrFail($productoId);
-        $nuevoStock = $producto->prod_cantidad - $cantidad;
+        $nuevoStock = $pivot->stock - $cantidad;
 
         if ($nuevoStock < 0) {
-            throw new \Exception('Stock insuficiente para el producto: '.$producto->prod_nombre);
+            throw new \Exception('Stock insuficiente para el producto con id: '.$pivot->fkproducto);
         }
 
-        $producto->prod_cantidad = $nuevoStock;
-        $producto->save();
+        $pivot->stock = $nuevoStock;
+        $pivot->save();
     }
 
     public function calcularComision(int $ventaId, int $usuarioId, ?string $fechaAcordada = null): void
@@ -171,17 +175,17 @@ class SaleService
         $this->commissionService->guardarComision($ventaId, $usuarioId, $montoBase, $fechaAcordada);
     }
 
-    protected function validarStockDisponible(Producto $producto, int $cantidad): void
+    protected function validarStockDisponible(Producto $producto, int $stock, int $cantidad): void
     {
-        if ($producto->prod_cantidad < $cantidad) {
-            throw new \Exception('Stock insuficiente para el producto: '.$producto->prod_nombre.'. Stock disponible: '.$producto->prod_cantidad);
+        if ($stock < $cantidad) {
+            throw new \Exception('Stock insuficiente para el producto: '.$producto->prod_nombre.'. Stock disponible: '.$stock);
         }
     }
 
     private function validarCajaOperativa(array $datos): void
     {
         $caja = Caja::lockForUpdate()->find($datos['fkcaja'] ?? null);
-        if (! $caja || $caja->estado !== 'abierta' || ! $caja->fecha_operativa?->isSameDay(today())) {
+        if (! $caja || $caja->estado !== 'abierta' || ! $caja->fecha_operativa?->isSameDay(\App\Services\CashClosingService::fechaOperativaActual())) {
             throw new \InvalidArgumentException('La caja ya no está disponible para registrar esta venta.');
         }
     }

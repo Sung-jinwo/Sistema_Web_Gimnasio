@@ -64,11 +64,18 @@ class Sidebar extends Component
                 'roles' => ['Administrador', 'Local', 'Redes'],
             ],
             [
+                'id' => 'eventos',
+                'label' => 'Eventos',
+                'icon' => 'fa-calendar-days',
+                'route' => 'eventos',
+                'roles' => ['Administrador', 'Local', 'Redes'],
+            ],
+            [
                 'id' => 'productos',
                 'label' => 'Productos',
                 'icon' => 'fa-tshirt',
                 'route' => 'productos',
-                'roles' => ['Administrador', 'Local'],
+                'roles' => ['Administrador', 'Local', 'Redes'],
             ],
             [
                 'id' => 'ventas',

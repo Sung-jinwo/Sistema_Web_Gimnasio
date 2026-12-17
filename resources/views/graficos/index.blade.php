@@ -1,13 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Graficos')
+@section('page-title', 'Gráficos y Estadísticas')
+@section('page-subtitle', 'Visualización de datos del gimnasio')
 
 @section('content')
 <div class="space-y-6">
-    <div>
-        <h2 class="text-2xl font-bold text-gray-900">Graficos y Estadisticas</h2>
-        <p class="text-sm text-gray-500">Visualizacion de datos del gimnasio</p>
-    </div>
 
     <div class="bg-white rounded-lg shadow p-12 text-center">
         <i class="fas fa-chart-column text-5xl text-gray-300 mb-4"></i>

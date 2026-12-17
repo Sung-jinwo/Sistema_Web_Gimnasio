@@ -65,11 +65,16 @@
     {{-- Alertas --}}
     @if($cierresPendientes > 0)
     <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 mb-6">
-        <div class="flex items-center">
-            <i class="fas fa-exclamation-triangle text-yellow-500 mr-3"></i>
-            <p class="text-yellow-700">
-                <strong>{{ $cierresPendientes }}</strong> caja(s) abierta(s) pendiente(s) de cierre
-            </p>
+        <div class="flex items-center justify-between">
+            <div class="flex items-center">
+                <i class="fas fa-exclamation-triangle text-yellow-500 mr-3"></i>
+                <p class="text-yellow-700">
+                    <strong>{{ $cierresPendientes }}</strong> caja(s) pendiente(s) de cierre
+                </p>
+            </div>
+            <a href="{{ route('caja.index', ['estado' => 'pendiente_cierre']) }}" class="text-sm font-semibold text-yellow-800 hover:underline">
+                Ver pendientes
+            </a>
         </div>
     </div>
     @endif
@@ -77,7 +82,7 @@
     {{-- Accesos rápidos --}}
     <div class="bg-white rounded-lg shadow-sm p-6">
         <h2 class="text-lg font-bold text-gray-900 mb-4">Accesos Rápidos</h2>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             <a href="{{ route('alumnos.index') }}" class="flex flex-col items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
                 <i class="fas fa-users text-2xl text-blue-600 mb-2"></i>
                 <span class="text-sm text-gray-700">Alumnos</span>

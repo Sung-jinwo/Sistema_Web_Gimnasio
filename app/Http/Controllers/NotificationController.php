@@ -36,11 +36,13 @@ class NotificationController extends Controller
     public function marcarLeida($id)
     {
         $userId = auth()->id();
-        $this->notificationService->marcarComoLeida($id, $userId);
+        $marcada = $this->notificationService->marcarComoLeida($id, $userId);
 
         if (request()->expectsJson()) {
-            return response()->json(['success' => true]);
+            return response()->json(['success' => $marcada], $marcada ? 200 : 404);
         }
+
+        abort_unless($marcada, 404);
 
         return redirect()->back()->with('success', 'Notificación marcada como leída');
     }
@@ -66,6 +68,8 @@ class NotificationController extends Controller
             ->orderByDesc('created_at')
             ->limit(10)
             ->get();
+
+        $notificaciones->each->append(['fecha_formato', 'icono', 'color']);
 
         $total = $this->notificationService->contarNoLeidas($userId);
 

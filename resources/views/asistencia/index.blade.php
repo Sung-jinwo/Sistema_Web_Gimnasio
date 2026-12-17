@@ -13,8 +13,8 @@
     </div>
 
     <form method="GET" action="{{ route('asistencias.index') }}" class="bg-white rounded-lg shadow-sm p-4">
-        <div class="flex flex-col sm:flex-row gap-3">
-            <input name="search" value="{{ request('search') }}" placeholder="Buscar por código o DNI..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+        <div class="flex flex-col sm:flex-row gap-3 pt-4">
+            <input name="search" value="{{ request('search') }}" placeholder="Buscar por código o DNI..." class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
             <select name="tipo_ingreso" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <option value="">Todos los tipos</option>
                 <option value="codigo" @selected(request('tipo_ingreso')=='codigo')>Código</option>
@@ -74,7 +74,7 @@
     </div>
 
     @can('asistencias.crear')
-    <x-modal-form show="showRegistrarModal" title="Registrar Asistencia" subtitle="Ingrese el código o DNI del alumno" size="md" headerColor="red">
+    <x-modal-form show="showRegistrarModal" title="Registrar Asistencia" subtitle="Ingrese el código o DNI del alumno" size="md" headerColor="pink">
         <form action="{{ route('asistencias.store') }}" method="POST" class="space-y-4">
             @csrf
             <div>
@@ -91,9 +91,9 @@
                 </select>
                 @error('tipo_ingreso')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
-            <div class="flex gap-3 pt-4">
-                <button type="button" @click="showRegistrarModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">Registrar</button>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showRegistrarModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">Registrar</button>
             </div>
         </form>
     </x-modal-form>

@@ -6,6 +6,7 @@ use App\Models\Comision;
 use App\Models\Gasto;
 use App\Models\MembresiaAlumno;
 use App\Models\Producto;
+use App\Models\Sede;
 use App\Models\Venta;
 
 class ReportService
@@ -75,28 +76,29 @@ class ReportService
 
     public function reporteProductos(?int $sedeId, ?int $categoriaId)
     {
-        $query = Producto::with(['categoria', 'sede']);
+        $query = Producto::with(['categoria', 'stocks' => fn ($q) => $sedeId ? $q->where('fksede', $sedeId) : $q]);
 
-        if ($sedeId) {
-            $query->where('fksede', $sedeId);
-        }
         if ($categoriaId) {
             $query->where('fkcategoria', $categoriaId);
         }
 
-        $productos = $query->orderBy('prod_nombre')->get();
+        $productos = $query->orderBy('prod_nombre')->get()->each(function ($producto) {
+            $producto->setAttribute('stock_mostrar', $producto->stocks->sum('stock'));
+        });
 
         return [
             'productos' => $productos,
-            'total_stock' => $productos->sum('prod_cantidad'),
-            'valor_total' => $productos->sum(fn ($p) => $p->prod_cantidad * $p->prod_precio),
-            'stock_critico' => $productos->filter(fn ($p) => $p->prod_cantidad <= $p->prod_stock_minimo)->count(),
+            'sede_mostrar' => $sedeId ? Sede::find($sedeId)?->sede_nombre : null,
+            'total_stock' => $productos->sum('stock_mostrar'),
+            'valor_total' => $productos->sum(fn ($p) => $p->stock_mostrar * $p->prod_precio),
+            'stock_critico' => $productos->filter(fn ($p) => $p->stock_mostrar <= $p->prod_stock_minimo)->count(),
         ];
     }
 
     public function reporteComisiones(?string $fechaInicio, ?string $fechaFin, ?int $empleadoId)
     {
-        $query = Comision::with(['usuario', 'venta.alumno']);
+        $query = Comision::with(['usuario', 'venta.alumno'])
+            ->where('comision_final', '>', 0);
 
         if ($fechaInicio) {
             $query->whereDate('created_at', '>=', $fechaInicio);
@@ -174,11 +176,19 @@ class ReportService
 
         $cajas = $query->orderByDesc('fecha_apertura')->get();
 
+        $porMetodo = \App\Models\Abono::whereIn('fkcaja', $cajas->pluck('id_caja'))
+            ->with('metodo')
+            ->get()
+            ->groupBy(fn ($a) => $a->metodo->metod_nombre ?? 'Sin método')
+            ->map(fn ($grupo) => (float) $grupo->sum('monto'))
+            ->sortDesc();
+
         return [
             'cajas' => $cajas,
             'cantidad' => $cajas->count(),
             'total_diferencia' => $cajas->sum('diferencia'),
             'con_diferencia' => $cajas->filter(fn ($c) => $c->diferencia && $c->diferencia != 0)->count(),
+            'por_metodo' => $porMetodo,
         ];
     }
 

@@ -5,7 +5,6 @@
 @section('page-subtitle','Operaciones sin saldo pendiente')
 <div class="container mx-auto px-4 py-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Pagos Completos</h1>
         <a href="{{ route('pagos.incompletos') }}" class="inline-flex items-center px-3 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition text-sm">
             <i class="fas fa-exclamation-circle mr-1"></i> Ver Pagos Incompletos
         </a>

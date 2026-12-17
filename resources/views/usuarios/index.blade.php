@@ -3,19 +3,18 @@
 @section('content')
 @section('page-title','Usuarios')
 @section('page-subtitle','Roles, sedes y accesos del personal')
-<div id="usuariosRoot" x-data="{ showUsuarioModal: false }" class="w-full space-y-5">
+<div id="usuariosRoot" x-data="{ showUsuarioModal: {{ $errors->any() ? 'true' : 'false' }} }" class="w-full space-y-5">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Usuarios</h1>
         @can('create', App\Models\User::class)
-        <button type="button" @click="showUsuarioModal = true; $nextTick(() => { document.getElementById('usuarioForm').reset(); document.getElementById('usuarioForm').action = '{{ route('usuarios.store') }}'; document.getElementById('usuario_method').value = 'POST'; document.getElementById('password').required = true; document.getElementById('password_required').style.display = 'inline'; document.getElementById('password_hint').textContent = 'Mínimo 6 caracteres'; })" class="inline-flex items-center px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+        <button type="button" @click="showUsuarioModal = true; $nextTick(() => { document.getElementById('usuarioForm').reset(); document.getElementById('usuarioForm').action = '{{ route('usuarios.store') }}'; document.getElementById('usuario_method').value = 'POST'; document.getElementById('password').required = true; document.getElementById('password_required').style.display = 'inline'; document.getElementById('password_hint').textContent = 'Mínimo 6 caracteres'; toggleCamposUsuario(); })" class="inline-flex items-center px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
             <i class="fas fa-plus mr-2"></i> Nuevo Usuario
         </button>
         @endcan
     </div>
 
     <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
-        <form method="GET" action="{{ route('usuarios.index') }}" class="flex flex-col sm:flex-row gap-3">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Buscar por nombre o email..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+        <form method="GET" action="{{ route('usuarios.index') }}" class="flex flex-col sm:flex-row gap-3 pt-4">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Buscar por nombre o email..." class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
             <select name="role" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <option value="">Todos los roles</option>
                 @foreach($roles as $role)
@@ -104,7 +103,7 @@
         @endif
     </div>
 
-    <x-modal-form show="showUsuarioModal" title="Usuario" subtitle="Cree o modifique los datos del usuario" icon='<i class="fas fa-user text-white"></i>' size="md" headerColor="blue">
+    <x-modal-form show="showUsuarioModal" title="Usuario" subtitle="Cree o modifique los datos del usuario" icon='<i class="fas fa-user text-white"></i>' size="md" headerColor="pink">
         <form id="usuarioForm" method="POST">
             @csrf
             <input type="hidden" id="usuario_method" name="_method" value="POST">
@@ -128,7 +127,7 @@
 
                 <div>
                     <label for="role" class="block text-sm font-medium text-gray-700 mb-1">Rol <span class="text-red-500">*</span></label>
-                    <select id="role" name="role" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <select id="role" name="role" required onchange="toggleCamposUsuario()" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                         <option value="">Seleccionar rol...</option>
                         @foreach($roles as $role)
                             <option value="{{ $role }}">{{ $role }}</option>
@@ -136,26 +135,27 @@
                     </select>
                 </div>
 
-                <div>
-                    <label for="fksede" class="block text-sm font-medium text-gray-700 mb-1">Sede <span class="text-red-500">*</span></label>
-                    <select id="fksede" name="fksede" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                <div id="sedeContainer" style="display:none;">
+                    <label for="fksede" class="block text-sm font-medium text-gray-700 mb-1">Sede <span class="text-red-500" id="sede_required">*</span></label>
+                    <select id="fksede" name="fksede" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                         <option value="">Seleccionar sede...</option>
                         @foreach(App\Models\Sede::where('sede_estado', true)->get() as $sede)
                             <option value="{{ $sede->id_sede }}">{{ $sede->sede_nombre }}</option>
                         @endforeach
                     </select>
+                    <p class="text-xs text-gray-500 mt-1">Solo los usuarios con rol Local pertenecen a una sede.</p>
                 </div>
 
-                <div>
+                <div id="telefonoContainer">
                     <label for="telefono" class="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
                     <input type="text" id="telefono" name="telefono" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
 
-                <div class="flex gap-3 pt-4">
-                    <button type="button" @click="showUsuarioModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+                <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                    <button type="button" @click="showUsuarioModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
                         Cancelar
                     </button>
-                    <button type="submit" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+                    <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
                         Guardar
                     </button>
                 </div>
@@ -166,6 +166,29 @@
 
 @push('scripts')
 <script>
+function toggleCamposUsuario() {
+    const role = document.getElementById('role').value;
+    const sedeContainer = document.getElementById('sedeContainer');
+    const sedeSelect = document.getElementById('fksede');
+    const telefonoContainer = document.getElementById('telefonoContainer');
+
+    if (role === 'Local') {
+        sedeContainer.style.display = '';
+        sedeSelect.required = true;
+    } else {
+        sedeContainer.style.display = 'none';
+        sedeSelect.required = false;
+        sedeSelect.value = '';
+    }
+
+    // El usuario de asistencia solo marca asistencia: no necesita teléfono.
+    if (role === 'Asistencia') {
+        telefonoContainer.style.display = 'none';
+        document.getElementById('telefono').value = '';
+    } else {
+        telefonoContainer.style.display = '';
+    }
+}
 function editUsuario(id) {
     fetch(`/usuarios/${id}/edit`, {
         headers: {
@@ -196,6 +219,8 @@ function editUsuario(id) {
 
         const sedeSelect = document.getElementById('fksede');
         sedeSelect.value = usuario.fksede || '';
+
+        toggleCamposUsuario();
 
         Alpine.$data(document.getElementById('usuariosRoot')).showUsuarioModal = true;
     })

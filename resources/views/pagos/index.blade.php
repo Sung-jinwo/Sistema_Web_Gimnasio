@@ -3,9 +3,8 @@
 @section('content')
 @section('page-title','Pagos')
 @section('page-subtitle','Historial de cobros y saldos de membresías')
-<div x-data="{ showRegistrarModal: false }" class="container mx-auto px-4 py-6">
+<div x-data="{ showRegistrarModal: {{ $errors->any() ? 'true' : 'false' }} }" class="container mx-auto px-4 py-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Pagos</h1>
         @can('create', App\Models\Pago::class)
         <button type="button" @click="showRegistrarModal = true" class="inline-flex items-center px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
             <i class="fas fa-plus mr-2"></i> Registrar Pago
@@ -14,8 +13,8 @@
     </div>
 
     <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
-        <form method="GET" action="{{ route('pagos.index') }}" class="flex flex-col sm:flex-row gap-3">
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Buscar por alumno..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+        <form method="GET" action="{{ route('pagos.index') }}" class="flex flex-col sm:flex-row gap-3 pt-4">
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Buscar por alumno..." class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
             <select name="estado_pago" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <option value="">Todos los estados</option>
                 <option value="completo" {{ request('estado_pago') === 'completo' ? 'selected' : '' }}>Completo</option>
@@ -98,7 +97,7 @@
     </div>
 
     @can('create', App\Models\Pago::class)
-    <x-modal-form show="showRegistrarModal" title="Registrar Pago" subtitle="Complete los datos del pago" icon='<i class="fas fa-money-bill text-white"></i>' size="md" headerColor="purple">
+    <x-modal-form show="showRegistrarModal" title="Registrar Pago" subtitle="Complete los datos del pago" icon='<i class="fas fa-money-bill text-white"></i>' size="md" headerColor="pink">
         <form method="POST" action="{{ route('pagos.store') }}" class="space-y-4">
             @csrf
             <div>
@@ -162,11 +161,11 @@
                 <p class="text-xs text-gray-500 mt-1">Opcional: para pagos incompletos</p>
             </div>
 
-            <div class="flex gap-3 pt-4">
-                <button type="button" @click="showRegistrarModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showRegistrarModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
                     Cancelar
                 </button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
                     Registrar
                 </button>
             </div>

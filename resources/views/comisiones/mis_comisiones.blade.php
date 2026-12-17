@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Mis comisiones')
+@section('page-title', 'Mis comisiones')
+@section('page-subtitle', 'Comisiones del empleado en sesión')
 
 @section('content')
 <div class="container mx-auto px-4 py-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Mis Comisiones</h1>
         @if(auth()->user()->hasRole('Administrador'))
         <a href="{{ route('comisiones.index') }}" class="inline-flex items-center px-3 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition text-sm">
             <i class="fas fa-arrow-left mr-1"></i> Volver
@@ -34,7 +34,7 @@
     </div>
 
     <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
-        <form method="GET" action="{{ route('comisiones.mis-comisiones') }}" class="flex flex-col sm:flex-row gap-3">
+        <form method="GET" action="{{ route('comisiones.mis-comisiones') }}" class="flex flex-col sm:flex-row gap-3 pt-4">
             <select name="estado" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <option value="">Todos los estados</option>
                 @foreach(['esperando_pago' => 'Esperando pago', 'pendiente_revision' => 'Pendiente de revisión', 'aprobada' => 'Aprobada', 'observada' => 'Observada', 'liquidada' => 'Liquidada', 'anulada' => 'Anulada'] as $valor => $etiqueta)

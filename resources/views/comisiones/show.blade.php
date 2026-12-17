@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Detalle de comisión')
+@section('page-title', 'Detalle de comisión')
+@section('page-subtitle', 'Información completa de la comisión')
 
 @section('content')
 <div class="container mx-auto px-4 py-6">
@@ -96,6 +97,36 @@
             </div>
             @endif
 
+            @if($comisionesDelDia->count() > 1)
+            <div class="border-t border-gray-200 pt-6 mb-6">
+                <h2 class="text-lg font-bold text-gray-900 mb-4">Comisiones del mismo día ({{ $comision->usuario->name ?? '-' }})</h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Hora</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tipo</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Alumno</th>
+                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Final</th>
+                                <th class="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach($comisionesDelDia as $cDia)
+                            <tr class="{{ $cDia->id_comision === $comision->id_comision ? 'bg-pink-50' : '' }}">
+                                <td class="px-4 py-2 text-sm text-gray-500">{{ $cDia->created_at->format('H:i') }}</td>
+                                <td class="px-4 py-2 text-sm">{{ ucfirst($cDia->tipo) }}</td>
+                                <td class="px-4 py-2 text-sm text-gray-700">{{ $cDia->venta->alumno->nombreCompleto ?? 'Venta rápida' }}</td>
+                                <td class="px-4 py-2 text-sm text-right font-semibold text-green-600">S/ {{ number_format($cDia->comision_final, 2) }}</td>
+                                <td class="px-4 py-2 text-center text-xs">{{ $cDia->estado }}</td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @endif
+
             <div class="border-t border-gray-200 pt-6">
                 <h2 class="text-lg font-bold text-gray-900 mb-4">Cálculo de Comisión</h2>
                 <div class="bg-gray-50 rounded-lg p-6">
@@ -148,7 +179,7 @@
             <div class="border-t border-gray-200 pt-6 mt-6">
                 <h2 class="text-lg font-bold text-gray-900 mb-4">Revisión administrativa</h2>
                 <p class="text-sm text-gray-500 mb-3">Aprobar confirma el derecho y el importe calculado (no editable).</p>
-                <div class="flex flex-col sm:flex-row gap-3">
+                <div class="flex flex-col sm:flex-row gap-3 pt-4">
                     <form action="{{ route('comisiones.aprobar', $comision->id_comision) }}" method="POST" class="flex-1">
                         @csrf
                         <button type="submit" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
@@ -164,36 +195,7 @@
             </div>
             @endif
 
-            @if($comision->estado === 'aprobada' && auth()->user()->hasRole('Administrador'))
-            <div class="border-t border-gray-200 pt-6 mt-6">
-                <h2 class="text-lg font-bold text-gray-900 mb-4">Liquidación (no afecta cajas conciliadas)</h2>
-                <form action="{{ route('comisiones.liquidar', $comision->id_comision) }}" method="POST" onsubmit="return confirm('¿Está seguro de liquidar esta comisión?')" class="grid sm:grid-cols-2 gap-3">
-                    @csrf
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Método de pago *</label>
-                        <select name="fkmetodo" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                            <option value="">Seleccione</option>
-                            @foreach($metodosPago as $metodo)
-                                <option value="{{ $metodo->id_metod }}">{{ $metodo->metod_nombre }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Referencia</label>
-                        <input name="referencia" maxlength="100" placeholder="Opcional" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Observación</label>
-                        <input name="observacion" maxlength="1000" placeholder="Opcional" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                    </div>
-                    <div class="sm:col-span-2">
-                        <button type="submit" class="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium">
-                            <i class="fas fa-check-circle mr-2"></i> Liquidar Comisión
-                        </button>
-                    </div>
-                </form>
-            </div>
-            @endif
+
         </div>
     </div>
 </div>

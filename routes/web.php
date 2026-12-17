@@ -11,6 +11,7 @@ use App\Http\Controllers\CobranzaController;
 use App\Http\Controllers\ComisionController;
 use App\Http\Controllers\CongelamientoController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EventoController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\MembresiaController;
 use App\Http\Controllers\NotificationController;
@@ -75,8 +76,11 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['permission:membresias.ver'])->group(function () {
         Route::get('/membresias', [MembresiaController::class, 'index'])->name('membresias.index');
         Route::get('/alumnos/{alumno}/membresias/historial', [MembresiaController::class, 'historial'])->name('membresias.historial');
+    Route::get('/alumnos/{alumno}/boleta', [AlumnoController::class, 'boleta'])->name('alumnos.boleta');
+    Route::get('/alumnos/{alumno}/contrato', [AlumnoController::class, 'contrato'])->name('alumnos.contrato');
+        Route::post('/alumnos/{alumno}/membresias/{membresiaAlumno}/transferir', [MembresiaController::class, 'transferir'])->middleware('permission:membresias.editar')->name('membresias.transferir');
     });
-    Route::post('/membresias', [MembresiaController::class, 'store'])->middleware('permission:membresias.crear')->name('membresias.store');
+    Route::post('/membresias', [MembresiaController::class, 'store'])->middleware(['permission:membresias.crear'])->name('membresias.store');
     Route::get('/membresias/{membresia}/edit', [MembresiaController::class, 'edit'])->middleware('permission:membresias.editar')->name('membresias.edit');
     Route::match(['put', 'patch'], '/membresias/{membresia}', [MembresiaController::class, 'update'])->middleware('permission:membresias.editar')->name('membresias.update');
     Route::delete('/membresias/{membresia}', [MembresiaController::class, 'destroy'])->middleware('permission:membresias.editar')->name('membresias.destroy');
@@ -112,6 +116,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/productos', [ProductoController::class, 'store'])->name('productos.store');
         Route::post('/categorias', [CategoriaController::class, 'store'])->name('categorias.store');
     });
+    Route::middleware(['permission:productos.stock'])->group(function () {
+        Route::get('/productos/{producto}/stock', [ProductoController::class, 'stock'])->whereNumber('producto')->name('productos.stock');
+        Route::put('/productos/{producto}/stock', [ProductoController::class, 'ajustarStock'])->whereNumber('producto')->name('productos.ajustar-stock');
+    });
     Route::middleware(['permission:productos.editar'])->group(function () {
         Route::get('/productos/{producto}/edit', [ProductoController::class, 'edit'])->whereNumber('producto')->name('productos.edit');
         Route::match(['put', 'patch'], '/productos/{producto}', [ProductoController::class, 'update'])->whereNumber('producto')->name('productos.update');
@@ -121,7 +129,8 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['permission:ventas.ver'])->group(function () {
-        Route::resource('ventas', VentaController::class)->only(['index', 'store', 'destroy']);
+        Route::resource('ventas', VentaController::class)->only(['index', 'destroy']);
+        Route::post('/ventas', [VentaController::class, 'store'])->name('ventas.store');
         Route::get('/ventas/datos/rapida', [VentaController::class, 'datosVentaRapida'])->name('ventas.datos.rapida');
         Route::get('/ventas/datos/producto', [VentaController::class, 'datosVentaProducto'])->name('ventas.datos.producto');
         Route::get('/ventas/datos/membresia', [VentaController::class, 'datosVentaMembresia'])->name('ventas.datos.membresia');
@@ -156,12 +165,33 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['permission:caja.ver'])->group(function () {
         Route::get('/caja', [CajaController::class, 'index'])->name('caja.index');
+        Route::get('/caja/historial', [CajaController::class, 'historial'])->name('caja.historial');
         Route::post('/caja/apertura', [CajaController::class, 'apertura'])->name('caja.apertura');
         Route::post('/caja/cierre/{caja}', [CajaController::class, 'cierre'])->name('caja.cierre');
         Route::post('/caja/{caja}/aprobar', [CajaController::class, 'aprobar'])->name('caja.aprobar');
         Route::post('/caja/{caja}/observar', [CajaController::class, 'observar'])->name('caja.observar');
         Route::get('/caja/{caja}/pdf', [CajaController::class, 'pdf'])->name('caja.pdf');
         Route::post('/caja/{caja}/anular', [CajaController::class, 'anular'])->name('caja.anular');
+        Route::get('/caja/{caja}', [CajaController::class, 'show'])->name('caja.show');
+    });
+
+    Route::middleware(['permission:eventos.ver'])->group(function () {
+        Route::get('/eventos', [EventoController::class, 'index'])->name('eventos.index');
+        Route::get('/eventos/{evento}', [EventoController::class, 'show'])->name('eventos.show');
+    });
+    Route::middleware(['permission:eventos.crear'])->group(function () {
+        Route::post('/eventos', [EventoController::class, 'store'])->name('eventos.store');
+        Route::post('/eventos/inscribir-masivo', [EventoController::class, 'inscribirMasivo'])->name('eventos.inscribir-masivo');
+        Route::post('/eventos/{evento}/inscripciones', [EventoController::class, 'inscribir'])->name('eventos.inscribir');
+        Route::post('/evento-inscripciones/{inscripcion}/asistencia', [EventoController::class, 'marcarAsistencia'])->name('evento-inscripciones.asistencia');
+    });
+    Route::middleware(['permission:eventos.editar'])->group(function () {
+        Route::match(['put', 'patch'], '/eventos/{evento}', [EventoController::class, 'update'])->name('eventos.update');
+        Route::post('/eventos/{evento}/toggle', [EventoController::class, 'toggle'])->name('eventos.toggle');
+    });
+    Route::middleware(['permission:eventos.eliminar'])->group(function () {
+        Route::delete('/eventos/{evento}', [EventoController::class, 'destroy'])->name('eventos.destroy');
+        Route::delete('/evento-inscripciones/{inscripcion}', [EventoController::class, 'eliminarInscripcion'])->name('evento-inscripciones.destroy');
     });
 
     Route::middleware(['permission:reportes.ver'])->group(function () {
@@ -173,6 +203,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/reportes/gastos', [ReportController::class, 'gastos'])->name('reportes.gastos');
         Route::get('/reportes/caja', [ReportController::class, 'caja'])->name('reportes.caja');
         Route::get('/reportes/vencimientos', [ReportController::class, 'vencimientos'])->name('reportes.vencimientos');
+        Route::get('/reportes/eventos', [ReportController::class, 'eventos'])->name('reportes.eventos');
     });
 
     Route::middleware(['permission:seguimiento.ver'])->group(function () {

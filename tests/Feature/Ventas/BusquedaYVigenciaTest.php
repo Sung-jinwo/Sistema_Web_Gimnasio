@@ -70,15 +70,13 @@ class BusquedaYVigenciaTest extends TestCase
         $local = User::factory()->create(['fksede' => $sede->id_sede]);
         $local->assignRole('Local');
 
-        $disponible = Producto::factory()->create([
-            'fksede' => $sede->id_sede,
+        $disponible = Producto::factory()->enSede($sede->id_sede, 8)->create([
             'prod_nombre' => 'Proteína Vainilla',
             'prod_estado' => true,
-            'prod_cantidad' => 8,
         ]);
-        $sinStock = Producto::factory()->create(['fksede' => $sede->id_sede, 'prod_nombre' => 'Proteína sin stock', 'prod_estado' => true, 'prod_cantidad' => 0]);
-        Producto::factory()->create(['fksede' => $sede->id_sede, 'prod_nombre' => 'Proteína inactiva', 'prod_estado' => false, 'prod_cantidad' => 8]);
-        Producto::factory()->create(['fksede' => $otraSede->id_sede, 'prod_nombre' => 'Proteína externa', 'prod_estado' => true, 'prod_cantidad' => 8]);
+        $sinStock = Producto::factory()->enSede($sede->id_sede, 0)->create(['prod_nombre' => 'Proteína sin stock', 'prod_estado' => true]);
+        Producto::factory()->enSede($sede->id_sede, 8)->create(['prod_nombre' => 'Proteína inactiva', 'prod_estado' => false]);
+        Producto::factory()->enSede($otraSede->id_sede, 8)->create(['prod_nombre' => 'Proteína externa', 'prod_estado' => true]);
 
         $this->actingAs($local)->getJson(route('ventas.productos.buscar', ['q' => 'P']))
             ->assertOk()

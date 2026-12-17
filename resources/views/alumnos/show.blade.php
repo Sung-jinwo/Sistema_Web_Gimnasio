@@ -4,8 +4,24 @@
 @section('page-title', 'Ficha del alumno')
 @section('page-subtitle', 'Información, membresías, pagos y asistencias')
 
+@push('styles')
+<style>
+    .modal-preview-documento .sigg-modal-panel {
+        height: calc(100dvh - 2rem);
+        max-height: calc(100dvh - 2rem) !important;
+    }
+
+    @media (max-width: 767px) {
+        .modal-preview-documento .sigg-modal-panel {
+            height: 96dvh !important;
+            max-height: 96dvh !important;
+        }
+    }
+</style>
+@endpush
+
 @section('content')
-<div x-data="{ activeTab: 'info', showEditModal: {{ request()->boolean('editar') || $errors->any() ? 'true' : 'false' }}, selectedAlumno: @js($alumno->toArray()), editUrl: @js(route('alumnos.update', $alumno->id_alumno)), closeEditModal(){ this.showEditModal=false } }" class="container mx-auto px-4 py-6">
+<div x-data="{ activeTab: 'info', showEditModal: {{ request()->boolean('editar') || $errors->any() ? 'true' : 'false' }}, showTransferModal: false, transferMembresiaId: null, transferAlumnoDestino: '', transferSearch: '', alumnosTransferencia: @js(($alumnosTransferencia ?? collect())->values()), showPreviewModal: false, previewUrl: '', previewLoading: false, modalCongelar: false, urlCongelar: '', modalAjustar: false, urlAjustar: '', selectedAlumno: @js($alumno->toArray()), editUrl: @js(route('alumnos.update', $alumno->id_alumno)), openEditModal(){ this.selectedAlumno = @js($alumno->toArray()); this.showEditModal = true; }, closeEditModal(){ this.showEditModal = false; }, openTransferModal(id){ this.transferMembresiaId = id; this.transferAlumnoDestino = ''; this.transferSearch = ''; this.showTransferModal = true; }, openPreview(url){ this.previewLoading = true; this.previewUrl = ''; this.showPreviewModal = true; this.$nextTick(() => { this.previewUrl = url; }); }, closePreview(){ this.showPreviewModal = false; this.previewUrl = ''; this.previewLoading = false; } }" class="container mx-auto px-4 py-6">
     <div class="mb-6">
         <a href="{{ route('alumnos.index') }}" class="inline-flex items-center text-pink-600 hover:text-pink-700">
             <i class="fas fa-arrow-left mr-2"></i> Volver al listado
@@ -35,15 +51,47 @@
                     </div>
                 </div>
                 @can('update', $alumno)
-                <button type="button" @click="showEditModal = true" class="px-4 py-2 bg-white text-pink-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
+                <button type="button" @click="openEditModal()" class="px-4 py-2 bg-white text-pink-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
                     <i class="fas fa-pen-to-square mr-1"></i> Editar
                 </button>
                 @endcan
             </div>
         </div>
 
+        <div class="border-t border-white/20 px-6 py-3">
+            <div class="flex flex-wrap gap-2">
+                <button type="button" @click="openPreview('{{ route('alumnos.boleta', [$alumno->id_alumno, 'preview' => 1]) }}')" class="px-4 py-2 bg-white text-blue-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
+                    <i class="fas fa-eye mr-1"></i> Visualizar boleta
+                </button>
+                <a href="{{ route('alumnos.boleta', $alumno->id_alumno) }}" download class="px-4 py-2 bg-white text-green-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
+                    <i class="fas fa-download mr-1"></i> Descargar boleta
+                </a>
+                <button type="button" @click="openPreview('{{ route('alumnos.contrato', [$alumno->id_alumno, 'preview' => 1]) }}')" class="px-4 py-2 bg-white text-blue-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
+                    <i class="fas fa-eye mr-1"></i> Visualizar contrato
+                </button>
+                <a href="{{ route('alumnos.contrato', $alumno->id_alumno) }}" download class="px-4 py-2 bg-white text-green-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
+                    <i class="fas fa-download mr-1"></i> Descargar contrato
+                </a>
+                @php($telefono = preg_replace('/[^0-9]/', '', $alumno->alum_telefo ?? ''))
+                @if($telefono)
+                    <a href="https://wa.me/{{ str_starts_with($telefono, '51') ? $telefono : '51'.$telefono }}?text={{ urlencode('Hola '.$alumno->alum_nombre.', te enviamos tu boleta y contrato de inscripción. Puedes visualizarlos en el sistema.') }}" target="_blank" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition text-sm font-medium">
+                        <i class="fab fa-whatsapp mr-1"></i> Enviar por WhatsApp
+                    </a>
+                @endif
+            </div>
+        </div>
+
         <div class="border-b border-gray-200">
-            <nav class="flex overflow-x-auto">
+            <div class="block lg:hidden px-4 py-3">
+                <select x-model="activeTab" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <option value="info">Información</option>
+                    <option value="membresias">Membresía</option>
+                    <option value="pagos">Pago</option>
+                    <option value="asistencias">Asistencia</option>
+                    <option value="vigencia">Vigencia</option>
+                </select>
+            </div>
+            <nav class="hidden lg:flex overflow-x-auto">
                 <button @click="activeTab = 'info'" :class="activeTab === 'info' ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="px-6 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition">
                     <i class="fas fa-info-circle mr-2"></i> Información
                 </button>
@@ -117,13 +165,50 @@
             </div>
             @endif
         </div>
+
+        @php($congelamientosAlumno = $vigencias->flatMap->congelamientos)
+        @if($congelamientosAlumno->isNotEmpty())
+        <div class="mt-6 bg-white rounded-lg shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-gray-200 flex items-center gap-2">
+                <i class="fas fa-snowflake text-blue-600"></i>
+                <h2 class="text-lg font-bold text-gray-900">Historial de congelamientos</h2>
+                <span class="ml-1 px-2 py-0.5 text-xs bg-blue-100 text-blue-600 rounded-full">{{ $congelamientosAlumno->count() }}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Membresía</th>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Periodo</th>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Días</th>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Estado</th>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @foreach($congelamientosAlumno as $cong)
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-4 py-2 text-sm font-medium text-gray-900">{{ $cong->membresiaAlumno->membresia->mem_nombre ?? '-' }}</td>
+                            <td class="px-4 py-2 text-sm text-gray-500">{{ $cong->fecha_inicio->format('d/m/Y') }} al {{ $cong->fecha_fin->format('d/m/Y') }}</td>
+                            <td class="px-4 py-2 text-sm text-gray-500">{{ $cong->dias }}</td>
+                            <td class="px-4 py-2 text-sm">
+                                <span class="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full {{ $cong->estado === 'activo' ? 'bg-blue-100 text-blue-800' : ($cong->estado === 'finalizado' ? 'bg-green-100 text-green-800' : ($cong->estado === 'cancelado' ? 'bg-gray-100 text-gray-800' : 'bg-yellow-100 text-yellow-800')) }}">{{ ucfirst($cong->estado) }}</span>
+                            </td>
+                            <td class="px-4 py-2 text-sm text-gray-700">{{ $cong->motivo }}</td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @endif
     </div>
 
     <div x-show="activeTab === 'membresias'" class="bg-white rounded-lg shadow-sm overflow-hidden">
         <div class="p-6 border-b border-gray-200 flex justify-between items-center">
             <h2 class="text-lg font-bold text-gray-900">Historial de Membresía</h2>
         </div>
-        <div class="overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto">
             <table data-responsive="off" class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
@@ -133,6 +218,9 @@
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Vencimiento</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Monto</th>
                         <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Estado</th>
+                        @if(auth()->user()->hasRole('Administrador'))
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Acciones</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
@@ -158,14 +246,51 @@
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">{{ $membresia['estado'] }}</span>
                             @endif
                         </td>
+                        @if(auth()->user()->hasRole('Administrador'))
+                        <td class="px-4 py-3 text-center">
+                            @if($membresia['estado_raw'] === 'activa' && \Carbon\Carbon::parse($membresia['fecha_fin'])->gte(now()))
+                                <button type="button" @click="openTransferModal({{ $membresia['id'] }})" class="btn-accion text-pink-600 hover:text-pink-900" title="Transferir membresía">
+                                    <i class="fas fa-exchange-alt"></i>
+                                </button>
+                            @else
+                                <span class="text-xs text-gray-400">—</span>
+                            @endif
+                        </td>
+                        @endif
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-4 py-8 text-center text-gray-500">No hay membresías registradas.</td>
+                        <td colspan="{{ auth()->user()->hasRole('Administrador') ? 7 : 6 }}" class="px-4 py-8 text-center text-gray-500">No hay membresías registradas.</td>
                     </tr>
                     @endforelse
                 </tbody>
             </table>
+        </div>
+        <div class="md:hidden space-y-3 p-4">
+            @forelse($membresias as $membresia)
+                <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm font-semibold text-gray-900">{{ $membresia['plan'] }}</p>
+                        @if($membresia['estado'] === 'Activa')
+                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">Activa</span>
+                        @elseif($membresia['estado'] === 'Por vencer')
+                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">Por vencer</span>
+                        @elseif($membresia['estado'] === 'Vencida')
+                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Vencida</span>
+                        @else
+                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">{{ $membresia['estado'] }}</span>
+                        @endif
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">{{ $membresia['modalidad'] === 'por_meses' ? 'Por meses' : 'Por fechas' }}</p>
+                    <p class="mt-1 text-xs text-gray-600">Inicio: {{ $membresia['inicio'] }} · Vence: {{ $membresia['vencimiento'] }}</p>
+                    <p class="mt-1 text-sm font-semibold text-gray-900">S/ {{ number_format($membresia['monto'], 2) }}</p>
+                    @if(auth()->user()->hasRole('Administrador') && $membresia['estado_raw'] === 'activa' && \Carbon\Carbon::parse($membresia['fecha_fin'])->gte(now()))
+                        <button type="button" @click="openTransferModal({{ $membresia['id'] }})" class="mt-2 text-xs font-semibold text-pink-600">Transferir</button>
+                    @endif
+                </div>
+            @empty
+                <p class="text-sm text-gray-500">No hay membresías registradas.</p>
+            @endforelse
         </div>
     </div>
 
@@ -173,7 +298,7 @@
         <div class="p-6 border-b border-gray-200">
             <h2 class="text-lg font-bold text-gray-900">Historial de Pago</h2>
         </div>
-        <div class="overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto">
             <table data-responsive="off" class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
@@ -209,13 +334,33 @@
                 </tbody>
             </table>
         </div>
+        <div class="md:hidden space-y-3 p-4">
+            @forelse($pagos as $pago)
+                <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm font-semibold text-gray-900">{{ $pago['concepto'] }}</p>
+                        @if($pago['estado'] === 'pagado')
+                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">Pagado</span>
+                        @elseif($pago['estado'] === 'parcial')
+                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">Parcial</span>
+                        @else
+                            <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Pendiente</span>
+                        @endif
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">{{ $pago['fecha']->format('d/m/Y') }} · {{ $pago['metodo'] }}</p>
+                    <p class="mt-1 text-sm font-semibold text-gray-900">S/ {{ number_format($pago['total'], 2) }}</p>
+                </div>
+            @empty
+                <p class="text-sm text-gray-500">No hay pagos registrados.</p>
+            @endforelse
+        </div>
     </div>
 
     <div x-show="activeTab === 'asistencias'" class="bg-white rounded-lg shadow-sm overflow-hidden">
         <div class="p-6 border-b border-gray-200">
             <h2 class="text-lg font-bold text-gray-900">Historial de Asistencia</h2>
         </div>
-        <div class="overflow-x-auto">
+        <div class="hidden md:block overflow-x-auto">
             <table data-responsive="off" class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
@@ -239,6 +384,16 @@
                 </tbody>
             </table>
         </div>
+        <div class="md:hidden space-y-3 p-4">
+            @forelse($asistencias as $asistencia)
+                <div class="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <p class="text-sm font-semibold text-gray-900">{{ $asistencia['fecha'] }} · {{ $asistencia['hora'] }}</p>
+                    <p class="mt-1 text-xs text-gray-500">{{ $asistencia['sede'] }}</p>
+                </div>
+            @empty
+                <p class="text-sm text-gray-500">No hay asistencias registradas.</p>
+            @endforelse
+        </div>
     </div>
 
     <div x-show="activeTab === 'vigencia'" class="space-y-5">
@@ -259,6 +414,11 @@
                             <button type="button" @click="urlCongelar = '{{ route('membresias.congelar', $vigencia->id_membresia_alumno) }}'; modalCongelar = true" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm">
                                 <i class="fas fa-snowflake mr-2"></i> Congelar
                             </button>
+                        @else
+                            <span class="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-gray-500 bg-gray-100 rounded-lg" title="{{ $servicioVigencia->motivoNoCongelable($vigencia) }}">
+                                <i class="fas fa-info-circle"></i>
+                                {{ $servicioVigencia->motivoNoCongelable($vigencia) }}
+                            </span>
                         @endif
                         @foreach($vigencia->congelamientos->whereIn('estado', ['programado', 'activo']) as $cong)
                             @if($cong->estado === 'programado')
@@ -322,26 +482,37 @@
         @endforelse
     </div>
 
-    <x-modal-form show="modalCongelar" title="Congelar membresía" subtitle="El vencimiento se extiende de inmediato por los días programados" size="md">
+    <x-modal-form show="modalCongelar" title="Congelar membresía" subtitle="El vencimiento se extiende por los días programados" size="md">
         <form :action="urlCongelar" method="POST" class="flex flex-col gap-4">
             @csrf
+            <div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                <p class="font-semibold"><i class="fas fa-info-circle mr-1"></i>¿Cómo funciona?</p>
+                <ul class="mt-1 list-disc space-y-0.5 pl-5">
+                    <li>El vencimiento se extiende de inmediato por los días del rango indicado.</li>
+                    <li>Si el alumno se descongela antes (finalizar anticipadamente), solo se conservan los días realmente congelados y la membresía sigue corriendo con normalidad con los días que le faltan.</li>
+                    <li>Solo se permite un congelamiento por membresía.</li>
+                </ul>
+            </div>
             <div class="grid sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Fecha inicial *</label>
-                    <input type="date" name="fecha_inicio" required min="{{ today()->format('Y-m-d') }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Fecha inicial (desde) *</label>
+                    <input type="date" name="fecha_inicio" id="cong_fecha_inicio" required min="{{ today()->format('Y-m-d') }}" value="{{ today()->format('Y-m-d') }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg" onchange="const i=this.value; const f=document.getElementById('cong_fecha_fin'); if(i){const d=new Date(i); d.setDate(d.getDate()+30); f.value=d.toISOString().slice(0,10); if(f.value < i) f.value=i;}">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Fecha final *</label>
-                    <input type="date" name="fecha_fin" required min="{{ today()->format('Y-m-d') }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Fecha final (estimada) *</label>
+                    <input type="date" name="fecha_fin" id="cong_fecha_fin" required min="{{ today()->format('Y-m-d') }}" value="{{ today()->addDays(30)->format('Y-m-d') }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
                 </div>
             </div>
+            <p class="text-xs text-gray-500 -mt-1">
+                Si no sabe la fecha exacta de retorno, deje 30 días por defecto y use <strong>"Finalizar anticipadamente"</strong> cuando el alumno regrese: solo se conservan los días realmente congelados y la membresía sigue corriendo con normalidad.
+            </p>
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Motivo *</label>
                 <textarea name="motivo" required maxlength="1000" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="Motivo del congelamiento..."></textarea>
             </div>
-            <div class="flex gap-3">
-                <button type="button" @click="modalCongelar = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Registrar</button>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="modalCongelar = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Registrar</button>
             </div>
         </form>
     </x-modal-form>
@@ -357,9 +528,9 @@
                 <label class="block text-sm font-medium text-gray-700 mb-1">Motivo *</label>
                 <textarea name="motivo" required maxlength="1000" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="Motivo del ajuste..."></textarea>
             </div>
-            <div class="flex gap-3">
-                <button type="button" @click="modalAjustar = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition">Ajustar</button>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="modalAjustar = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition">Ajustar</button>
             </div>
         </form>
     </x-modal-form>
@@ -367,5 +538,54 @@
     @can('update', $alumno)
         @include('alumnos.edit')
     @endcan
+
+    <x-modal-form show="showPreviewModal" title="Vista previa del documento" subtitle="Revisa antes de enviar" icon='<i class="fas fa-file-pdf text-white"></i>' size="full" headerColor="pink" class="modal-preview-documento">
+        <div class="flex h-full min-h-0 flex-col gap-3">
+            <div class="relative min-h-0 flex-1">
+                <template x-if="previewUrl">
+                    <iframe :src="previewUrl" @load="previewLoading = false" class="absolute inset-0 h-full w-full border border-gray-200 rounded-lg"></iframe>
+                </template>
+                <div x-show="previewLoading" class="absolute inset-0 flex items-center justify-center rounded-lg border border-gray-200 bg-white">
+                    <p class="text-sm font-medium text-gray-600">Cargando vista previa del documento...</p>
+                </div>
+            </div>
+            <div class="flex flex-shrink-0 justify-end">
+                <button type="button" @click="closePreview()" class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cerrar</button>
+            </div>
+        </div>
+    </x-modal-form>
+
+    @if(auth()->user()->hasRole('Administrador'))
+    <x-modal-form show="showTransferModal" title="Transferir membresía" subtitle="Transfiere los días restantes a otro alumno" icon='<i class="fas fa-exchange-alt text-white"></i>' size="sm" headerColor="pink">
+        <form method="POST" :action="`{{ url('/alumnos/'.$alumno->id_alumno.'/membresias') }}/${transferMembresiaId}/transferir`" class="space-y-4">
+            @csrf
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Buscar alumno por DNI o nombre <span class="text-red-500">*</span></label>
+                <input type="text" x-model="transferSearch" placeholder="Ej: 12345678 o Juan" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                <div x-show="transferSearch.length >= 2" class="mt-2 max-h-40 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50">
+                    <template x-for="a in alumnosTransferencia.filter(x => (String(x.alum_numDoc||'')+ ' ' + (x.alum_nombre||'') + ' ' + (x.alum_apellido||'')).toLowerCase().includes(transferSearch.toLowerCase()))" :key="a.id_alumno">
+                        <button type="button" @click="transferAlumnoDestino = a.id_alumno; transferSearch = (a.alum_nombre||'') + ' ' + (a.alum_apellido||'') + ' - ' + (a.alum_numDoc||'')" class="block w-full px-3 py-2 text-left text-sm hover:bg-pink-50 border-b border-gray-100 last:border-0">
+                            <span class="font-medium text-gray-900" x-text="(a.alum_nombre||'') + ' ' + (a.alum_apellido||'')"></span>
+                            <span class="text-xs text-gray-500" x-text="' · DNI ' + (a.alum_numDoc||'')"></span>
+                        </button>
+                    </template>
+                    <p x-show="alumnosTransferencia.filter(x => (String(x.alum_numDoc||'')+ ' ' + (x.alum_nombre||'') + ' ' + (x.alum_apellido||'')).toLowerCase().includes(transferSearch.toLowerCase())).length === 0" class="px-3 py-2 text-sm text-gray-500">Sin resultados.</p>
+                </div>
+                <p x-show="transferSearch.length > 0 && transferSearch.length < 2" class="mt-2 text-xs text-gray-500">Ingrese al menos 2 caracteres.</p>
+                <input type="hidden" name="alumno_destino_id" :value="transferAlumnoDestino" required>
+                <p class="mt-1 text-xs text-gray-500" x-show="transferAlumnoDestino">Seleccionado: <span class="font-medium" x-text="transferSearch"></span></p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showTransferModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+                    Cancelar
+                </button>
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+                    Transferir
+                </button>
+            </div>
+        </form>
+    </x-modal-form>
+    @endif
 </div>
+
 @endsection

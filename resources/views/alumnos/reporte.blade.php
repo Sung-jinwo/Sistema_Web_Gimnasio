@@ -22,7 +22,7 @@
         </div>
 
         @if($esAdmin)
-        <form method="GET" action="{{ route('alumnos.reporte') }}" class="flex flex-col sm:flex-row gap-3 mt-3">
+        <form method="GET" action="{{ route('alumnos.reporte') }}" class="flex flex-col sm:flex-row gap-3 pt-4 mt-3">
             <input type="hidden" name="mes" value="{{ $filtros['mes'] }}">
             <input type="hidden" name="anio" value="{{ $filtros['anio'] }}">
             <input type="hidden" name="alcance" value="{{ $filtros['alcance'] }}">

@@ -17,5 +17,6 @@ class MetodoPago extends Model
 
     protected $casts = [
         'es_efectivo' => 'boolean',
+        'es_tarjeta' => 'boolean',
     ];
 }

@@ -16,11 +16,11 @@
         <form method="GET" action="{{ route('reportes.caja') }}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Fecha Inicio</label>
-                <input type="date" name="fecha_inicio" value="{{ request('fecha_inicio') }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                <input type="date" name="fecha_inicio" value="{{ $fechaInicio ?? '' }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Fecha Fin</label>
-                <input type="date" name="fecha_fin" value="{{ request('fecha_fin') }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                <input type="date" name="fecha_fin" value="{{ $fechaFin ?? '' }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
             </div>
             @if(auth()->user()->hasRole('Administrador'))
             <div>
@@ -52,6 +52,12 @@
                 </button>
             </div>
         </form>
+        <div class="flex flex-wrap gap-2 mt-3">
+            <a href="{{ route('reportes.caja', array_merge(request()->only(['sede', 'empleado']), ['fecha_inicio' => today()->format('Y-m-d'), 'fecha_fin' => today()->format('Y-m-d')])) }}" class="px-3 py-1.5 text-sm rounded-lg border bg-white text-gray-700 hover:bg-gray-50">Hoy</a>
+            <a href="{{ route('reportes.caja', array_merge(request()->only(['sede', 'empleado']), ['fecha_inicio' => today()->subDay()->format('Y-m-d'), 'fecha_fin' => today()->subDay()->format('Y-m-d')])) }}" class="px-3 py-1.5 text-sm rounded-lg border bg-white text-gray-700 hover:bg-gray-50">Ayer</a>
+            <a href="{{ route('reportes.caja', array_merge(request()->only(['sede', 'empleado']), ['todos' => 1])) }}" class="px-3 py-1.5 text-sm rounded-lg border bg-white text-gray-700 hover:bg-gray-50">Todos</a>
+            <a href="{{ route('reportes.caja', array_merge(request()->all(), ['export' => 'excel'])) }}" class="px-3 py-1.5 text-sm rounded-lg border bg-green-600 text-white hover:bg-green-700">Exportar Excel</a>
+        </div>
     </div>
 
     {{-- Resumen --}}
@@ -71,6 +77,21 @@
             <p class="text-3xl font-bold text-orange-600">{{ $data['con_diferencia'] }}</p>
         </div>
     </div>
+
+    {{-- Ingresos por método de pago --}}
+    @if(!empty($data['por_metodo']) && count($data['por_metodo']))
+    <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
+        <h3 class="text-lg font-semibold text-gray-900 mb-3">Ingresos por método de pago</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            @foreach($data['por_metodo'] as $metodo => $monto)
+            <div class="bg-gray-50 rounded-lg p-4">
+                <p class="text-sm text-gray-500">{{ $metodo }}</p>
+                <p class="text-2xl font-bold text-pink-600">S/ {{ number_format($monto, 2) }}</p>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
 
     {{-- Tabla de Cierres --}}
     <div class="bg-white rounded-lg shadow-sm overflow-hidden">
@@ -105,10 +126,18 @@
                         <td class="px-4 py-3 text-center">
                             @if($caja->estado === 'abierta')
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">Abierta</span>
+                            @elseif($caja->estado === 'pendiente_cierre')
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">Pendiente de cierre</span>
+                            @elseif($caja->estado === 'pendiente_revision')
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">Pendiente de revisión</span>
+                            @elseif($caja->estado === 'observada')
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Observada</span>
                             @elseif($caja->estado === 'cerrada')
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">Cerrada</span>
+                            @elseif($caja->estado === 'anulada')
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">Anulada</span>
                             @else
-                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Anulada</span>
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">{{ $caja->estado_formato }}</span>
                             @endif
                         </td>
                     </tr>

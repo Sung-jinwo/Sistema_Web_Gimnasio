@@ -9,6 +9,8 @@ use App\Models\Comision;
 use App\Models\Gasto;
 use App\Models\MetodoPago;
 use App\Models\MovimientoCaja;
+use App\Models\Notificacion;
+use App\Models\User;
 use App\Models\Venta;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,10 @@ use Illuminate\Validation\ValidationException;
 
 class CashClosingService
 {
-    public function __construct(private readonly AuditService $auditService) {}
+    public function __construct(
+        private readonly AuditService $auditService,
+        private readonly NotificationService $notificationService,
+    ) {}
 
     public function marcarVencidas(?int $userId = null): int
     {
@@ -32,12 +37,72 @@ class CashClosingService
             }
 
             $anteriores = $caja->toArray();
-            $caja->update(['estado' => 'pendiente_cierre']);
+            // Congelamos el cierre al fin del día operativo original para que
+            // el cálculo de la caja vencida no se contamine con operaciones
+            // de días posteriores.
+            $caja->update([
+                'estado' => 'pendiente_cierre',
+                'fecha_cierre' => $this->limiteOperativo($caja),
+            ]);
             $this->auditService->registrarEdicion('caja', 'Caja', $caja->id_caja, $anteriores, $caja->fresh()->toArray(), $caja->fkuser);
+            $this->notificarCajaPendiente($caja->fresh());
             $cantidad++;
         });
 
         return $cantidad;
+    }
+
+    protected function notificarCajaPendiente(Caja $caja): void
+    {
+        $usuarios = User::where('fksede', $caja->fksede)
+            ->where('estado', true)
+            ->where(function ($query) use ($caja) {
+                $query->where('id', $caja->fkuser)
+                    ->orWhereHas('roles', fn ($q) => $q->where('name', 'Administrador'));
+            })
+            ->get();
+
+        foreach ($usuarios as $usuario) {
+            $existe = Notificacion::where('fkuser', $usuario->id)
+                ->where('tipo', 'caja_pendiente_cierre')
+                ->where('referencia_tipo', 'caja')
+                ->where('referencia_id', $caja->id_caja)
+                ->where(function ($q) {
+                    $q->whereNull('fecha_expiracion')
+                        ->orWhere('fecha_expiracion', '>=', now());
+                })
+                ->exists();
+
+            if ($existe) {
+                continue;
+            }
+
+            Notificacion::create([
+                'fkuser' => $usuario->id,
+                'tipo' => 'caja_pendiente_cierre',
+                'titulo' => 'Caja pendiente de cierre',
+                'mensaje' => 'La caja del día operativo '.
+                    ($caja->fecha_operativa?->format('d/m/Y') ?? $caja->fecha_apertura->format('d/m/Y')).
+                    ' de '.($caja->usuario->name ?? 'empleado').' sigue pendiente de cierre.',
+                'referencia_tipo' => 'caja',
+                'referencia_id' => $caja->id_caja,
+                'fecha_expiracion' => now()->addDays(7),
+            ]);
+        }
+    }
+
+    public static function fechaOperativaActual(): \Carbon\Carbon
+    {
+        $ahora = now(); // America/Lima (config app.timezone)
+        $corteStr = env('VENTAS_HORA_CORTE', '21:40');
+        [$h, $m] = array_pad(explode(':', $corteStr), 2, 0);
+        $corte = $ahora->copy()->setTime((int) $h, (int) $m, 0);
+
+        if ($ahora->greaterThanOrEqualTo($corte)) {
+            return $ahora->copy()->addDay()->startOfDay();
+        }
+
+        return $ahora->copy()->startOfDay();
     }
 
     public function cajaOperativaDe(int $userId): ?Caja
@@ -46,7 +111,7 @@ class CashClosingService
 
         return Caja::where('fkuser', $userId)
             ->where('estado', 'abierta')
-            ->whereDate('fecha_operativa', today())
+            ->whereDate('fecha_operativa', self::fechaOperativaActual())
             ->first();
     }
 
@@ -54,12 +119,11 @@ class CashClosingService
     {
         $this->marcarVencidas($userId);
 
-        if (Caja::where('fkuser', $userId)->where('estado', 'pendiente_cierre')->exists()) {
-            return 'Debes enviar el cierre de tu caja anterior antes de abrir una nueva.';
-        }
-
+        // No bloqueamos la apertura por cajas pendientes de días anteriores:
+        // el empleado puede abrir la caja del día actual y cerrar la anterior
+        // después. Solo evitamos duplicar la caja del mismo día operativo.
         if (Caja::where('fkuser', $userId)
-            ->whereDate('fecha_operativa', today())
+            ->whereDate('fecha_operativa', self::fechaOperativaActual())
             ->whereNotIn('estado', ['anulada'])
             ->exists()) {
             return 'Ya registraste una caja para el día operativo actual.';
@@ -210,12 +274,13 @@ class CashClosingService
             if (! isset($porMetodo[$metodoNombre])) {
                 $porMetodo[$metodoNombre] = 0;
             }
-            $porMetodo[$metodoNombre] += $pago->monto;
+            // El recargo de tarjeta (5%) se cobra aparte y se suma al total cobrado por ese método.
+            $porMetodo[$metodoNombre] += (float) $pago->monto + (float) ($pago->recargo ?? 0);
         }
 
         return [
             'cantidad' => $pagos->count(),
-            'total' => $pagos->sum('monto'),
+            'total' => (float) $pagos->sum('monto') + (float) $pagos->sum('recargo'),
             'por_metodo' => $porMetodo,
             'pagos' => $pagos,
         ];
@@ -276,6 +341,7 @@ class CashClosingService
     public function tieneComisionesBloqueantes(Caja $caja): bool
     {
         return Comision::where('fkcaja', $caja->id_caja)
+            ->where('comision_final', '>', 0)
             ->whereIn('estado', Comision::ESTADOS_BLOQUEAN_CIERRE)
             ->exists();
     }
@@ -284,12 +350,13 @@ class CashClosingService
     {
         return Comision::with(['usuario', 'venta.alumno'])
             ->where('fkcaja', $caja->id_caja)
+            ->where('comision_final', '>', 0)
             ->whereIn('estado', Comision::ESTADOS_BLOQUEAN_CIERRE)
             ->orderBy('id_comision')
             ->get();
     }
 
-    private function calcularEsperadoPorMetodo(Caja $caja, $metodos): array
+    public function calcularEsperadoPorMetodo(Caja $caja, $metodos): array
     {
         $pagos = $this->obtenerPagos($caja);
         $gastos = $this->obtenerGastosAprobados($caja);
@@ -297,7 +364,8 @@ class CashClosingService
         $esperados = [];
 
         foreach ($metodos as $metodo) {
-            $ingresos = (float) $pagos->where('fkmetodo', $metodo->id_metod)->sum('monto');
+            $ingresos = (float) $pagos->where('fkmetodo', $metodo->id_metod)->sum('monto')
+                + (float) $pagos->where('fkmetodo', $metodo->id_metod)->sum('recargo');
             $egresos = (float) $gastos->filter(function (Gasto $gasto) use ($metodo, $efectivo) {
                 if ($gasto->fkmetodo) {
                     return (int) $gasto->fkmetodo === (int) $metodo->id_metod;
@@ -340,29 +408,42 @@ class CashClosingService
         return Carbon::parse($fecha.' '.config('caja.hora_corte', '23:59'), config('app.timezone'))->endOfMinute();
     }
 
-    public function cerrarCaja(Caja $caja, float $montoEntregado): Caja
+    public function cerrarCaja(Caja $caja, float $montoEntregado, int $adminId, ?string $observacion = null): Caja
     {
-        return DB::transaction(function () use ($caja, $montoEntregado) {
+        return DB::transaction(function () use ($caja, $montoEntregado, $adminId, $observacion) {
+            $caja = Caja::lockForUpdate()->findOrFail($caja->id_caja);
+            if (! in_array($caja->estado, ['abierta', 'pendiente_cierre'], true)) {
+                throw ValidationException::withMessages(['caja' => 'La caja ya no está disponible para cierre.']);
+            }
+            if ($this->tieneGastosPendientes($caja)) {
+                throw ValidationException::withMessages(['caja' => 'Resuelve los gastos pendientes antes de cerrar la caja.']);
+            }
+            if ($this->tieneComisionesBloqueantes($caja)) {
+                throw ValidationException::withMessages(['caja' => 'Resuelve las comisiones pendientes antes de cerrar la caja.']);
+            }
+
             $montoEsperado = $this->calcularMontoEsperado($caja);
             $diferencia = $this->calcularDiferencia($montoEsperado, $montoEntregado);
-
-            $ventas = $this->calcularVentas($caja);
-            $pagos = $this->calcularPagos($caja);
             $gastos = $this->calcularGastosAprobados($caja);
+            $anteriores = $caja->toArray();
 
             $caja->update([
-                'fecha_cierre' => now(),
+                'fecha_cierre' => $caja->fecha_cierre ?? now(),
                 'monto_final' => $montoEntregado,
                 'total_ingresos_esperado' => $montoEsperado,
                 'total_egresos' => $gastos['total'],
                 'monto_entregado' => $montoEntregado,
                 'diferencia' => $diferencia,
                 'estado' => 'cerrada',
+                'observacion' => $observacion,
+                'revisada_por' => $adminId,
+                'revisada_at' => now(),
             ]);
 
             $this->generarComisionesCierre($caja);
+            $this->auditService->registrarAprobacion('caja', 'Caja', $caja->id_caja, $caja->fresh()->toArray(), $adminId);
 
-            return $caja->fresh();
+            return $caja->fresh(['revisadaPor']);
         });
     }
 
@@ -392,15 +473,16 @@ class CashClosingService
      * como respaldo, registros históricos sin vincular dentro de la
      * misma sede y ventana de apertura/cierre.
      */
-    protected function alcanceCaja($query, Caja $caja, string $colFecha)
+    protected function alcanceCaja($query, Caja $caja, string $colFecha, string $colUsuario)
     {
         $cierre = $caja->fecha_cierre ?? now();
 
-        return $query->where(function ($w) use ($caja, $colFecha, $cierre) {
+        return $query->where(function ($w) use ($caja, $colFecha, $colUsuario, $cierre) {
             $w->where('fkcaja', $caja->id_caja)
-                ->orWhere(function ($legacy) use ($caja, $colFecha, $cierre) {
+                ->orWhere(function ($legacy) use ($caja, $colFecha, $colUsuario, $cierre) {
                     $legacy->whereNull('fkcaja')
-                        ->where('fksede', $caja->fksede)
+                        ->where($colUsuario, $caja->fkuser)
+                        ->when($caja->fksede, fn ($q) => $q->where('fksede', $caja->fksede))
                         ->whereBetween($colFecha, [$caja->fecha_apertura, $cierre]);
                 });
         });
@@ -411,7 +493,8 @@ class CashClosingService
         return $this->alcanceCaja(
             Venta::where('estado_venta', 'completado'),
             $caja,
-            'created_at'
+            'created_at',
+            'fkusers'
         )->with(['alumno', 'producto', 'user'])->get();
     }
 
@@ -420,7 +503,8 @@ class CashClosingService
         return $this->alcanceCaja(
             Abono::query(),
             $caja,
-            'fecha_abono'
+            'fecha_abono',
+            'fkuser'
         )->with(['venta.alumno', 'venta.membresiaAlumno.membresia', 'metodo', 'user'])->get();
     }
 
@@ -429,13 +513,15 @@ class CashClosingService
         return $this->alcanceCaja(
             Gasto::where('estado', 'aprobado'),
             $caja,
-            'gas_fecha'
+            'gas_fecha',
+            'fkuser'
         )->with(['categoria', 'user', 'metodo'])->get();
     }
 
     protected function obtenerComisiones(int $cajaId)
     {
         return Comision::where('fkcaja', $cajaId)
+            ->where('comision_final', '>', 0)
             ->with(['usuario', 'venta'])
             ->get();
     }

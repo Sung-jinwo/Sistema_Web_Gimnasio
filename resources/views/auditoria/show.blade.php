@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Detalle de auditoría')
+@section('page-title', 'Detalle de auditoría')
+@section('page-subtitle', 'Registro de auditoría del sistema')
 
 @section('content')
 <div class="container mx-auto px-4 py-6">

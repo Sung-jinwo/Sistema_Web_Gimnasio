@@ -40,13 +40,14 @@ class VentaController extends Controller
 
         $query = Venta::with(['alumno', 'user', 'sede', 'metodo', 'producto']);
 
-        if (! auth()->user()->hasRole('Administrador')) {
+        // Solo los usuarios con rol Local están asociados a una sede.
+        if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
             $query->where('fksede', auth()->user()->fksede);
+        }
 
-            // Redes solo ve lo que él mismo registró.
-            if (auth()->user()->hasRole('Redes')) {
-                $query->where('fkusers', auth()->id());
-            }
+        // Redes solo ve lo que él mismo registró.
+        if (auth()->user()->hasRole('Redes')) {
+            $query->where('fkusers', auth()->id());
         }
 
         if ($request->has('search') && $request->search) {
@@ -208,13 +209,13 @@ class VentaController extends Controller
         }
 
         $query = Alumno::where('alum_estado', true);
-        if (! auth()->user()->hasRole('Administrador')) {
+        if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
             $query->where('fksede', auth()->user()->fksede);
         }
         $query->where('alum_numDoc', 'like', "%{$q}%");
 
         return response()->json($query->orderBy('alum_numDoc')->limit(10)->get([
-            'id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc',
+            'id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc', 'alum_telefo',
         ]));
     }
 
@@ -225,12 +226,18 @@ class VentaController extends Controller
             return response()->json([]);
         }
 
-        $productos = Producto::where('fksede', auth()->user()->fksede)
-            ->where('prod_estado', true)
+        $sedeId = (int) auth()->user()->fksede;
+
+        $productos = Producto::where('productos.prod_estado', true)
             ->where('prod_nombre', 'like', "%{$q}%")
+            ->join('producto_sede', function ($join) use ($sedeId) {
+                $join->on('producto_sede.fkproducto', '=', 'productos.id_productos')
+                    ->where('producto_sede.fksede', $sedeId)
+                    ->where('producto_sede.estado', true);
+            })
             ->orderBy('prod_nombre')
             ->limit(10)
-            ->get(['id_productos', 'prod_nombre', 'prod_precio', 'prod_cantidad'])
+            ->get(['productos.id_productos', 'prod_nombre', 'prod_precio', 'producto_sede.stock as prod_cantidad'])
             ->map(function (Producto $producto) {
                 $producto->setAttribute('disponible', $producto->prod_cantidad > 0);
 

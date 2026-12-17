@@ -15,8 +15,6 @@ return new class extends Migration
             $table->id('id_sede');
             $table->string('sede_nombre', 100);
             $table->string('sede_direccion', 200)->nullable();
-            $table->string('sede_telefono', 20)->nullable();
-            $table->string('sede_responsable', 100)->nullable();
             $table->string('sede_horario', 100)->nullable();
             $table->boolean('sede_estado')->default(true);
             $table->timestamps();

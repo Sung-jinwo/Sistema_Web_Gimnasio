@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Cambiar contraseña')
+@section('page-title', 'Cambiar contraseña')
+@section('page-subtitle', 'Actualice su contraseña de acceso al sistema')
 
 @section('content')
 <div class="container mx-auto px-4 py-6">

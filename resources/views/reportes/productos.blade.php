@@ -92,13 +92,13 @@
                         <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ $producto->prod_nombre }}</td>
                         <td class="px-4 py-3 text-sm text-gray-700">{{ $producto->categoria->cat_nombre ?? '-' }}</td>
                         <td class="px-4 py-3 text-sm text-gray-900 text-right">S/ {{ number_format($producto->prod_precio, 2) }}</td>
-                        <td class="px-4 py-3 text-sm font-semibold text-gray-900 text-right">{{ $producto->prod_cantidad }}</td>
+                        <td class="px-4 py-3 text-sm font-semibold text-gray-900 text-right">{{ $producto->stock_mostrar }}</td>
                         <td class="px-4 py-3 text-sm text-gray-500 text-right">{{ $producto->prod_stock_minimo }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ $producto->sede->sede_nombre ?? '-' }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700">{{ $data['sede_mostrar'] ?? 'Todas' }}</td>
                         <td class="px-4 py-3 text-center">
-                            @if($producto->prod_cantidad <= 0)
+                            @if($producto->stock_mostrar <= 0)
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Sin Stock</span>
-                            @elseif($producto->prod_cantidad <= $producto->prod_stock_minimo)
+                            @elseif($producto->stock_mostrar <= $producto->prod_stock_minimo)
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">Stock Crítico</span>
                             @else
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">Disponible</span>
