@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\CheckRole::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'sede' => \App\Http\Middleware\CheckSedeAccess::class,
+            'horario.ventas' => \App\Http\Middleware\CheckHorarioVentas::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -121,7 +121,7 @@
         @endif
     </div>
 
-    <x-modal-form show="modalProductos" title="Venta de productos" subtitle="Busca productos por nombre y agrégalos al carrito" size="4xl">
+    <x-modal-form show="modalProductos" title="Venta de productos" subtitle="Busca productos por nombre y agrégalos al carrito" size="5xl">
         <form method="POST" action="{{ route('ventas.store') }}" class="flex flex-col gap-4">
             @csrf
             <input type="hidden" name="_formulario" value="venta-producto">
@@ -167,7 +167,7 @@
             <div class="border rounded-lg divide-y">
                 <template x-for="(item, index) in carrito">
                     <div class="p-3 flex items-center gap-3">
-                        <span class="flex-1 text-sm" x-text="item.prod_nombre"></span>
+                        <span class="flex-1 min-w-0 truncate text-sm" x-text="item.prod_nombre"></span>
                         <input type="hidden" :name="`detalles[${index}][fkproducto]`" :value="item.id_productos">
                         <input type="number" min="1" :max="item.prod_cantidad" x-model="item.cantidad" @input="montoProducto = total" :name="`detalles[${index}][cantidad]`" class="w-20 px-2 py-1 border border-gray-300 rounded text-center text-sm">
                         <input type="hidden" :name="`detalles[${index}][precio_unitario]`" :value="item.prod_precio">
@@ -206,14 +206,14 @@
                 <span class="text-2xl font-bold text-pink-600" x-text="`S/ ${total.toFixed(2)}`"></span>
             </div>
 
-            <div class="flex gap-3">
-                <button type="button" @click="modalProductos = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                <button type="submit" :disabled="cargandoProductos" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition disabled:opacity-50 disabled:cursor-not-allowed">Registrar venta</button>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="modalProductos = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                <button type="submit" :disabled="cargandoProductos" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition disabled:opacity-50 disabled:cursor-not-allowed">Registrar venta</button>
             </div>
         </form>
     </x-modal-form>
 
-    <x-modal-form show="modalMembresia" title="Venta de membresía" subtitle="La vigencia se calcula desde el plan" size="lg">
+    <x-modal-form show="modalMembresia" title="Venta de membresía" subtitle="La vigencia se calcula desde el plan" size="2xl">
         <form method="POST" action="{{ route('ventas.store') }}" class="flex flex-col gap-4">
             @csrf
             <input type="hidden" name="_formulario" value="venta-membresia">
@@ -311,9 +311,9 @@
             <input x-show="membresiaSeleccionada && pagadoMembresia < Number(membresiaSeleccionada.mem_precio)" name="fecha_acordada" value="{{ old('fecha_acordada') }}" type="date" :required="!membresiaAnonima && membresiaSeleccionada && pagadoMembresia < Number(membresiaSeleccionada.mem_precio)" min="{{ today()->format('Y-m-d') }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg" aria-label="Fecha acordada de pago">
             <p x-show="membresiaAnonima && membresiaSeleccionada && pagadoMembresia < Number(membresiaSeleccionada.mem_precio)" class="text-sm text-red-600">El pase diario anónimo debe quedar totalmente pagado.</p>
 
-            <div class="flex gap-3">
-                <button type="button" @click="modalMembresia = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                <button type="submit" :disabled="!membresiaSeleccionada || (!membresiaAnonima && !alumno) || (!membresiaAnonima && !membresiaTieneRangoFijo && !fechaInicioMembresia) || (membresiaAnonima && pagadoMembresia < Number(membresiaSeleccionada?.mem_precio || 0)) || cargandoMembresia" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition disabled:opacity-50 disabled:cursor-not-allowed">Registrar venta</button>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="modalMembresia = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                <button type="submit" :disabled="!membresiaSeleccionada || (!membresiaAnonima && !alumno) || (!membresiaAnonima && !membresiaTieneRangoFijo && !fechaInicioMembresia) || (membresiaAnonima && pagadoMembresia < Number(membresiaSeleccionada?.mem_precio || 0)) || cargandoMembresia" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition disabled:opacity-50 disabled:cursor-not-allowed">Registrar venta</button>
             </div>
         </form>
     </x-modal-form>
@@ -322,9 +322,9 @@
         <form :action="`{{ url('/ventas') }}/${anularId}/anular`" method="POST" class="flex flex-col gap-4">
             @csrf
             <textarea name="motivo_anulacion" required maxlength="500" rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent" placeholder="Motivo obligatorio..."></textarea>
-            <div class="flex gap-3">
-                <button type="button" @click="modalAnular = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">Confirmar anulación</button>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="modalAnular = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">Confirmar anulación</button>
             </div>
         </form>
     </x-modal-form>

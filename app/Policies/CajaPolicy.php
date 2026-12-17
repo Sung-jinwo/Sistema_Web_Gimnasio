@@ -23,25 +23,13 @@ class CajaPolicy
 
     public function abrir(User $user): bool
     {
-        return $user->hasRole(['Administrador', 'Local', 'Redes']);
+        return $user->hasRole(['Local', 'Redes']);
     }
 
     public function cerrar(User $user, Caja $caja): bool
     {
-        if (! $user->hasRole(['Administrador', 'Local', 'Redes'])) {
-            return false;
-        }
-
-        if (! in_array($caja->estado, ['abierta', 'pendiente_cierre', 'observada'], true)) {
-            return false;
-        }
-
-        // El empleado solo cierra su propia caja; el Administrador puede cerrar en representación.
-        if (! $user->hasRole('Administrador') && (int) $caja->fkuser !== (int) $user->id) {
-            return false;
-        }
-
-        return true;
+        return $user->hasRole('Administrador')
+            && in_array($caja->estado, ['abierta', 'pendiente_cierre'], true);
     }
 
     public function aprobar(User $user, Caja $caja): bool

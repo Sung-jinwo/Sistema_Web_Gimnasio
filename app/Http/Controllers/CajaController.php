@@ -4,7 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Caja;
 use App\Models\Comision;
-use App\Models\Sede;
+use App\Models\Gasto;
+use App\Models\User;
 use App\Services\AuditService;
 use App\Services\CashClosingService;
 use Illuminate\Http\Request;
@@ -26,155 +27,112 @@ class CajaController extends Controller
 
         $esAdmin = auth()->user()->hasRole('Administrador');
         $this->cashClosingService->marcarVencidas($esAdmin ? null : auth()->id());
-        $query = Caja::with(['usuario', 'sede', 'revisadaPor', 'detallesCierre.metodo'])
-            ->withCount([
-                'gastos as gastos_pendientes_count' => fn ($q) => $q->where('estado', 'pendiente'),
-                'comisiones as comisiones_sin_resolver_count' => fn ($q) => $q->whereIn('estado', Comision::ESTADOS_BLOQUEAN_CIERRE),
-            ]);
-
-        if (! $esAdmin) {
-            // El empleado solo consulta sus propias cajas.
-            $query->where('fkuser', auth()->id());
-        } else {
-            if ($request->filled('sede')) {
-                $query->where('fksede', $request->integer('sede'));
-            }
-            if ($request->filled('empleado')) {
-                $query->where('fkuser', $request->integer('empleado'));
-            }
-            // Cola de revisión: por defecto solo pendientes de revisión.
-            if (! $request->filled('estado')) {
-                $query->where('estado', 'pendiente_revision');
-            }
-        }
-
-        if ($request->has('estado') && $request->estado) {
-            $query->where('estado', $request->estado);
-        }
-        if ($request->filled('fecha')) {
-            $query->whereDate('fecha_operativa', $request->date('fecha'));
-        }
-
-        // La cola administrativa muestra primero los pendientes más antiguos.
-        $cajas = $esAdmin
-            ? $query->orderBy('fecha_operativa')->orderBy('id_caja')->paginate(15)->withQueryString()
-            : $query->orderByDesc('fecha_apertura')->paginate(15)->withQueryString();
-
-        $cajaAbierta = $this->cajaAbiertaEnRevision($request, $esAdmin);
         $cajaPropiaAbierta = $this->cashClosingService->cajaOperativaDe(auth()->id());
         $bloqueoApertura = $this->cashClosingService->impedimentoAperturaDe(auth()->id());
-        $metodosCierre = $this->cashClosingService->metodosParaCierre();
-
-        $sedes = Sede::where('sede_estado', true)->orderBy('sede_nombre')->get();
-        $empleados = $esAdmin
-            ? \App\Models\User::where('estado', true)->orderBy('name')->get(['id', 'name', 'fksede'])
-            : collect();
-        $consolidado = $this->consolidadoDelDia($esAdmin);
-
-        if ($cajaAbierta) {
-            $operaciones = $this->cashClosingService->obtenerOperaciones($cajaAbierta);
-            $ventas = $this->cashClosingService->calcularVentas($cajaAbierta);
-            $pagos = $this->cashClosingService->calcularPagos($cajaAbierta);
-            $gastos = $this->cashClosingService->calcularGastosAprobados($cajaAbierta);
-            $comisiones = $this->cashClosingService->calcularComisiones($cajaAbierta);
-            $montoEsperado = $this->cashClosingService->calcularMontoEsperado($cajaAbierta);
-            $tieneGastosPendientes = $this->cashClosingService->tieneGastosPendientes($cajaAbierta);
-            $comisionesBloqueantes = ($esAdmin && $cajaAbierta->estado === 'pendiente_revision')
-                ? $this->cashClosingService->comisionesBloqueantes($cajaAbierta)
-                : collect();
-            $gastosPendientes = ($esAdmin && $cajaAbierta->estado === 'pendiente_revision')
-                ? \App\Models\Gasto::with(['categoria', 'metodo', 'user'])
-                    ->where('fkcaja', $cajaAbierta->id_caja)
-                    ->where('estado', 'pendiente')
-                    ->orderBy('gas_fecha')
-                    ->get()
-                : collect();
-        } else {
-            $operaciones = [];
-            $ventas = ['cantidad' => 0, 'total' => 0];
-            $pagos = ['cantidad' => 0, 'total' => 0, 'por_metodo' => []];
-            $gastos = ['cantidad' => 0, 'total' => 0];
-            $comisiones = ['cantidad' => 0, 'total_base' => 0, 'total_penalizaciones' => 0, 'total_final' => 0];
-            $montoEsperado = 0;
-            $tieneGastosPendientes = false;
-            $comisionesBloqueantes = collect();
-            $gastosPendientes = collect();
-        }
+        $cajasPendientesCierre = Caja::with(['usuario', 'sede'])
+            ->where('estado', 'pendiente_cierre')
+            ->when(! $esAdmin, fn ($query) => $query->where('fkuser', auth()->id()))
+            ->orderBy('fecha_operativa')
+            ->orderBy('fecha_apertura')
+            ->get();
+        $pendientesCierre = $cajasPendientesCierre->count();
+        $cajasAbiertasHoy = Caja::whereDate('fecha_operativa', \App\Services\CashClosingService::fechaOperativaActual())
+            ->where('estado', 'abierta')
+            ->when(! $esAdmin, fn ($query) => $query->where('fkuser', auth()->id()))
+            ->count();
+        ['cajas' => $cajas, 'fechaOperativa' => $fechaOperativa, 'empleados' => $empleados] = $this->datosHistorial($request, $esAdmin);
 
         if ($request->expectsJson()) {
             return response()->json([
-                'cajas' => $cajas,
-                'caja_abierta' => $cajaAbierta,
                 'caja_propia_abierta' => $cajaPropiaAbierta,
-                'operaciones' => $operaciones,
-                'ventas' => $ventas,
-                'pagos' => $pagos,
-                'gastos' => $gastos,
-                'comisiones' => $comisiones,
-                'monto_esperado' => $montoEsperado,
                 'bloqueo_apertura' => $bloqueoApertura,
-                'comisiones_bloqueantes' => $comisionesBloqueantes,
-                'gastos_pendientes' => $gastosPendientes,
+                'pendientes_cierre' => $pendientesCierre,
+                'cajas_pendientes_cierre' => $cajasPendientesCierre,
+                'cajas_abiertas_hoy' => $cajasAbiertasHoy,
+                'cajas' => $cajas,
+                'fecha_operativa' => $fechaOperativa,
             ]);
         }
 
         return view('caja.index', compact(
-            'cajas',
-            'cajaAbierta',
-            'cajaPropiaAbierta',
-            'operaciones',
-            'ventas',
-            'pagos',
-            'gastos',
-            'comisiones',
-            'montoEsperado', 'sedes', 'empleados', 'consolidado', 'esAdmin', 'bloqueoApertura', 'metodosCierre', 'tieneGastosPendientes', 'comisionesBloqueantes', 'gastosPendientes'
+            'cajaPropiaAbierta', 'bloqueoApertura', 'pendientesCierre', 'cajasPendientesCierre',
+            'cajasAbiertasHoy', 'esAdmin', 'cajas', 'fechaOperativa', 'empleados'
         ));
     }
 
-    /**
-     * Caja abierta en revisión: la propia para el empleado; para el
-     * Administrador, la indicada por parámetro o la primera abierta.
-     */
-    protected function cajaAbiertaEnRevision(Request $request, bool $esAdmin): ?Caja
+    public function historial(Request $request)
     {
-        if (! $esAdmin) {
-            return Caja::where('fkuser', auth()->id())
-                ->whereIn('estado', ['abierta', 'pendiente_cierre', 'observada', 'pendiente_revision'])
-                ->orderByDesc('fecha_operativa')
-                ->first();
+        $this->authorize('viewAny', Caja::class);
+
+        $esAdmin = auth()->user()->hasRole('Administrador');
+        $this->cashClosingService->marcarVencidas($esAdmin ? null : auth()->id());
+        $datos = $this->datosHistorial($request, $esAdmin);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'cajas' => $datos['cajas'],
+                'fecha_operativa' => $datos['fechaOperativa'],
+            ]);
         }
 
-        if ($request->filled('caja')) {
-            $caja = Caja::find($request->integer('caja'));
-
-            if ($caja) {
-                return $caja;
-            }
-        }
-
-        $query = Caja::whereIn('estado', ['pendiente_revision', 'observada', 'pendiente_cierre', 'abierta']);
-
-        if ($request->filled('sede')) {
-            $query->where('fksede', $request->integer('sede'));
-        }
-
-        return $query->orderByDesc('fecha_apertura')->first();
+        return redirect()->route('caja.index', $request->only(['fecha', 'empleado']));
     }
 
-    protected function consolidadoDelDia(bool $esAdmin)
+    private function datosHistorial(Request $request, bool $esAdmin): array
     {
-        $query = Caja::with('sede')->whereDate('fecha_operativa', today());
+        $fechaOperativa = $request->filled('fecha')
+            ? $request->date('fecha')->toDateString()
+            : today()->toDateString();
+        $query = Caja::with(['usuario', 'sede', 'revisadaPor'])
+            ->withCount([
+                'gastos as gastos_pendientes_count' => fn ($q) => $q->where('estado', 'pendiente'),
+                'comisiones as comisiones_sin_resolver_count' => fn ($q) => $q->whereIn('estado', Comision::ESTADOS_BLOQUEAN_CIERRE),
+            ])
+            ->whereDate('fecha_operativa', $fechaOperativa);
 
-        if (! $esAdmin) {
+        if ($esAdmin && $request->filled('empleado')) {
+            $query->where('fkuser', $request->integer('empleado'));
+        } elseif (! $esAdmin) {
             $query->where('fkuser', auth()->id());
         }
 
-        return $query->get()->groupBy('fksede')->map(fn ($cajas) => [
-            'sede' => $cajas->first()->sede?->sede_nombre,
-            'esperado' => $cajas->sum('total_ingresos_esperado'),
-            'entregado' => $cajas->sum('monto_entregado'),
-            'diferencia' => $cajas->sum('diferencia'),
-        ]);
+        return [
+            'cajas' => $query->orderByDesc('fecha_apertura')->paginate(15)->withQueryString(),
+            'fechaOperativa' => $fechaOperativa,
+            'empleados' => $esAdmin
+                ? User::where('estado', true)
+                    ->whereHas('roles', fn ($q) => $q->whereIn('name', ['Local', 'Redes']))
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'fksede'])
+                : collect(),
+        ];
+    }
+
+    public function show(Caja $caja)
+    {
+        $this->authorize('view', $caja);
+
+        $caja->load(['usuario', 'sede', 'revisadaPor']);
+        $operaciones = $this->cashClosingService->obtenerOperaciones($caja);
+        $ventas = $this->cashClosingService->calcularVentas($caja);
+        $pagos = $this->cashClosingService->calcularPagos($caja);
+        $gastos = $this->cashClosingService->calcularGastosAprobados($caja);
+        $comisiones = $this->cashClosingService->calcularComisiones($caja);
+        $montoEsperado = $caja->estado === 'cerrada'
+            ? (float) $caja->total_ingresos_esperado
+            : $this->cashClosingService->calcularMontoEsperado($caja);
+        $gastosPendientes = Gasto::with(['categoria', 'metodo', 'user'])
+            ->where('fkcaja', $caja->id_caja)
+            ->where('estado', 'pendiente')
+            ->orderBy('gas_fecha')
+            ->get();
+        $comisionesBloqueantes = $this->cashClosingService->comisionesBloqueantes($caja);
+        $tienePendientes = $gastosPendientes->isNotEmpty() || $comisionesBloqueantes->isNotEmpty();
+
+        return view('caja.show', compact(
+            'caja', 'operaciones', 'ventas', 'pagos', 'gastos', 'comisiones',
+            'montoEsperado', 'gastosPendientes', 'comisionesBloqueantes', 'tienePendientes'
+        ));
     }
 
     public function apertura(Request $request)
@@ -204,7 +162,7 @@ class CajaController extends Controller
                     'fkuser' => auth()->id(),
                     'fksede' => $sedeId,
                     'fecha_apertura' => now(),
-                    'fecha_operativa' => today(),
+                    'fecha_operativa' => \App\Services\CashClosingService::fechaOperativaActual(),
                     'estado' => 'abierta',
                 ]);
             });
@@ -234,34 +192,32 @@ class CajaController extends Controller
         $caja = Caja::findOrFail($id);
         $this->authorize('cerrar', $caja);
 
-        $metodos = $this->cashClosingService->metodosParaCierre();
-        $esCierreEnRepresentacion = (int) auth()->id() !== (int) $caja->fkuser;
-        $reglas = [
-            'observacion' => ($esCierreEnRepresentacion ? 'required' : 'nullable').'|string|max:1000',
-        ];
-        foreach ($metodos as $metodo) {
-            $reglas['declarados.'.$metodo->id_metod] = 'required|numeric|min:0';
-        }
-        $datos = $request->validate($reglas, [
-            'observacion.required' => 'Debes indicar el motivo del cierre en representación.',
-            'declarados.*.required' => 'Debes declarar el importe de todos los métodos.',
-            'declarados.*.numeric' => 'Cada importe declarado debe ser numérico.',
-            'declarados.*.min' => 'Los importes declarados no pueden ser negativos.',
+        $datos = $request->validate([
+            'monto_entregado' => 'required|numeric|min:0',
+            'observacion' => 'nullable|string|max:1000',
+        ], [
+            'monto_entregado.required' => 'Debes registrar el monto total entregado por el empleado.',
+            'monto_entregado.numeric' => 'El monto entregado debe ser numérico.',
+            'monto_entregado.min' => 'El monto entregado no puede ser negativo.',
         ]);
 
-        $declarados = collect($datos['declarados'])->mapWithKeys(fn ($monto, $metodo) => [(int) $metodo => (float) $monto])->all();
-        $caja = $this->cashClosingService->enviarCierre($caja, $declarados, $datos['observacion'] ?? null);
+        $caja = $this->cashClosingService->cerrarCaja(
+            $caja,
+            (float) $datos['monto_entregado'],
+            auth()->id(),
+            $datos['observacion'] ?? null,
+        );
 
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Cierre enviado para revisión.',
+                'message' => 'Caja cerrada y entrega verificada.',
                 'caja' => $caja,
             ]);
         }
 
-        return redirect()->route('caja.index')
-            ->with('success', 'Cierre enviado para revisión administrativa.');
+        return redirect()->route('caja.show', $caja)
+            ->with('success', 'Caja cerrada y entrega verificada.');
     }
 
     public function aprobar(Request $request, $id)
@@ -271,7 +227,7 @@ class CajaController extends Controller
         $datos = $request->validate(['observacion_revision' => 'nullable|string|max:1000']);
         $this->cashClosingService->aprobarCierre($caja, auth()->id(), $datos['observacion_revision'] ?? null);
 
-        return redirect()->route('caja.index', ['caja' => $caja->id_caja])
+        return redirect()->route('caja.show', $caja)
             ->with('success', 'Cierre de caja aprobado.');
     }
 
@@ -284,7 +240,7 @@ class CajaController extends Controller
         ], ['observacion_revision.required' => 'Debes indicar el motivo de la observación.']);
         $this->cashClosingService->observarCierre($caja, auth()->id(), $datos['observacion_revision']);
 
-        return redirect()->route('caja.index', ['caja' => $caja->id_caja])
+        return redirect()->route('caja.show', $caja)
             ->with('warning', 'El cierre fue observado y debe corregirse.');
     }
 

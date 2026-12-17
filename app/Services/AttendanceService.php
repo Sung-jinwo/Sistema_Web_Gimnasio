@@ -46,6 +46,49 @@ class AttendanceService
     }
 
     /**
+     * Membresía activa vigente del alumno (con su plan).
+     */
+    public function membresiaActivaDelAlumno(Alumno $alumno): ?MembresiaAlumno
+    {
+        $hoy = Carbon::now()->format('Y-m-d');
+
+        return MembresiaAlumno::with('membresia')
+            ->where('fkalumno', $alumno->id_alumno)
+            ->where('estado', 'activa')
+            ->whereDate('fecha_inicio', '<=', $hoy)
+            ->where('fecha_fin', '>=', $hoy)
+            ->orderByDesc('fecha_fin')
+            ->first();
+    }
+
+    /**
+     * Si la membresía es corta (<= 6 meses), el alumno solo puede asistir
+     * en su sede de inscripción. Devuelve el mensaje de error o null.
+     */
+    public function validarSedeAsistencia(Alumno $alumno, ?int $sedeId): ?string
+    {
+        if (! $sedeId) {
+            return null;
+        }
+
+        $membresia = $this->membresiaActivaDelAlumno($alumno);
+
+        if (! $membresia || ! $membresia->membresia) {
+            return null;
+        }
+
+        if (app(CongelamientoService::class)->esMembresiaLarga($membresia->membresia)) {
+            return null;
+        }
+
+        if ((int) $alumno->fksede !== $sedeId) {
+            return 'Tu membresía solo permite asistencia en tu sede de inscripción.';
+        }
+
+        return null;
+    }
+
+    /**
      * Congelamiento activo que bloquea el ingreso, con su fecha de fin.
      */
     public function congelamientoBloqueante(Alumno $alumno): ?MembresiaCongelamiento
@@ -53,8 +96,12 @@ class AttendanceService
         return app(CongelamientoService::class)->congelamientoActivoDe($alumno);
     }
 
-    public function registrarAsistencia(Alumno $alumno, int $sedeId, string $tipoIngreso = 'codigo', ?int $usuarioId = null): Asistencia
+    public function registrarAsistencia(Alumno $alumno, ?int $sedeId, string $tipoIngreso = 'codigo', ?int $usuarioId = null): Asistencia
     {
+        if (! $sedeId) {
+            $sedeId = (int) (\App\Models\Sede::where('sede_estado', true)->value('id_sede') ?? 1);
+        }
+
         return DB::transaction(function () use ($alumno, $sedeId, $tipoIngreso, $usuarioId) {
             $asistencia = Asistencia::create([
                 'fkalum' => $alumno->id_alumno,
@@ -100,6 +147,14 @@ class AttendanceService
             return [
                 'success' => false,
                 'message' => 'Su membresía está congelada hasta el '.$congelado->fecha_fin->format('d/m/Y').'. No se permite el ingreso durante el congelamiento.',
+                'tipo' => 'error',
+            ];
+        }
+
+        if ($mensajeSede = $this->validarSedeAsistencia($alumno, $sedeId)) {
+            return [
+                'success' => false,
+                'message' => $mensajeSede,
                 'tipo' => 'error',
             ];
         }

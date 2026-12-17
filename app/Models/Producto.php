@@ -31,14 +31,27 @@ class Producto extends Model
         return $this->belongsTo(User::class, 'fkusers', 'id');
     }
 
-    public function isStockCritico()
+    public function isStockCritico($sedeId = null): bool
     {
-        return $this->prod_cantidad <= self::STOCK_CRITICO;
+        $stock = $sedeId === null
+            ? $this->stocks->sum('stock')
+            : $this->stockEn($sedeId);
+
+        return $stock <= self::STOCK_CRITICO;
     }
 
-    // Sede
-    public function sede()
+    /**
+     * Stock por sede (catálogo único).
+     */
+    public function stocks()
     {
-        return $this->belongsTo(Sede::class, 'fksede', 'id_sede');
+        return $this->hasMany(ProductoSede::class, 'fkproducto', 'id_productos');
+    }
+
+    public function stockEn($sedeId): int
+    {
+        $cargados = $this->relationLoaded('stocks') ? $this->stocks : $this->stocks()->get();
+
+        return (int) ($cargados->firstWhere('fksede', (int) $sedeId)->stock ?? 0);
     }
 }

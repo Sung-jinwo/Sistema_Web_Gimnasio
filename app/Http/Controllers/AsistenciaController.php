@@ -13,8 +13,11 @@ class AsistenciaController extends Controller
 
     public function index(Request $request)
     {
-        $query = Asistencia::with(['alumno', 'user', 'sede'])
-            ->where('fksede', auth()->user()->fksede);
+        $query = Asistencia::with(['alumno', 'user', 'sede']);
+
+        if (auth()->user()->fksede) {
+            $query->where('fksede', auth()->user()->fksede);
+        }
 
         if ($request->has('search') && $request->search) {
             $query->whereHas('alumno', function ($q) use ($request) {
@@ -79,9 +82,21 @@ class AsistenciaController extends Controller
                 ->withInput();
         }
 
+        $sedeId = auth()->user()->fksede ?: $alumno->fksede;
+
+        if ($mensajeSede = $this->attendanceService->validarSedeAsistencia($alumno, $sedeId)) {
+            if ($request->expectsJson()) {
+                return response()->json(['error' => $mensajeSede], 422);
+            }
+
+            return redirect()->back()
+                ->withErrors(['codigo_documento' => $mensajeSede])
+                ->withInput();
+        }
+
         $asistencia = $this->attendanceService->registrarAsistencia(
             $alumno,
-            auth()->user()->fksede,
+            $sedeId,
             $data['tipo_ingreso'],
             auth()->id()
         );

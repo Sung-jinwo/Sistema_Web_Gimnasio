@@ -58,6 +58,38 @@ class AuthorizationTest extends TestCase
         $this->get('/auditoria')->assertStatus(200);
     }
 
+    public function test_dashboard_chart_configuration_is_valid_json(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Administrador');
+
+        $sede = Sede::factory()->create();
+        \App\Models\Venta::factory()->create([
+            'fksede' => $sede->id_sede,
+            'estado_venta' => 'completado',
+            'venta_total' => 200,
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get('/dashboard')
+            ->assertOk()
+            ->getContent();
+
+        $document = new \DOMDocument();
+        @$document->loadHTML($html);
+        $canvases = (new \DOMXPath($document))->query('//canvas[@data-grafico]');
+
+        $this->assertNotEmpty($canvases);
+
+        foreach ($canvases as $canvas) {
+            $config = json_decode($canvas->getAttribute('data-grafico'), true);
+
+            $this->assertIsArray($config, json_last_error_msg());
+            $this->assertArrayHasKey('type', $config);
+            $this->assertArrayHasKey('data', $config);
+        }
+    }
+
     public function test_local_user_can_access_allowed_modules(): void
     {
         $sede = Sede::factory()->create();
@@ -102,6 +134,7 @@ class AuthorizationTest extends TestCase
 
         $this->get('/alumnos')->assertStatus(200);
         $this->get('/membresias')->assertStatus(200);
+        $this->get('/productos')->assertStatus(200);
         $this->get('/seguimiento')->assertStatus(200);
         $this->get('/ventas')->assertStatus(200);
         $this->get('/cobranza')->assertStatus(200);
@@ -117,7 +150,6 @@ class AuthorizationTest extends TestCase
 
         $this->actingAs($redes);
 
-        $this->get('/productos')->assertStatus(403);
         $this->get('/gastos')->assertStatus(403);
         $this->get('/comisiones')->assertStatus(403);
         $this->get('/reportes')->assertStatus(403);

@@ -10,7 +10,7 @@ class CategoriaController extends Controller
 {
     public function index()
     {
-        abort_unless(auth()->user()->hasRole(['Administrador', 'Local']), 403);
+        abort_unless(auth()->user()->hasRole(['Administrador', 'Local', 'Redes']), 403);
 
         return view('categorias.index', ['categorias' => Categoria::withCount('productos')->orderBy('cat_nombre')->paginate(15)]);
     }

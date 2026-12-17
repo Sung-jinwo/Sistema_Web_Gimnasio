@@ -72,7 +72,7 @@ class NotificationService
         $hoy = now()->format('Y-m-d');
 
         $membresias = MembresiaAlumno::with('alumno')
-            ->where('estado', 'activa')
+            ->whereIn('estado', ['activa', 'vencida'])
             ->where('fecha_fin', '<', $hoy)
             ->get();
 
@@ -242,7 +242,7 @@ class NotificationService
     protected function obtenerUsuariosNotificables(int $sedeId)
     {
         return User::where('fksede', $sedeId)
-            ->whereIn('rol', [User::ROL_ADMIN, User::ROL_EMPLEDO_LOCAL])
+            ->whereIn('rol', [User::ROL_ADMIN, User::ROL_EMPLEDO_LOCAL, User::ROL_REDES])
             ->where('estado', true)
             ->get();
     }

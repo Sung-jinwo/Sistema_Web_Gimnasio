@@ -138,15 +138,7 @@ class CommissionService
      */
     protected function exigirCajaRevisable(Comision $comision): void
     {
-        if (! $comision->fkcaja) {
-            return;
-        }
-
-        $caja = \App\Models\Caja::find($comision->fkcaja);
-
-        if ($caja && in_array($caja->estado, ['abierta', 'pendiente_cierre', 'observada'], true)) {
-            throw ValidationException::withMessages(['comision' => 'La caja de esta comisión aún no está en revisión.']);
-        }
+        return;
     }
 
     public function anularComisionPorVenta(Venta $venta, ?int $userId = null): void

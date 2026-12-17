@@ -250,6 +250,31 @@ class AlumnoTest extends TestCase
             ->assertSee('showEditModal: true', false);
     }
 
+    public function test_edit_modal_is_not_nested_inside_freeze_modal(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Administrador');
+
+        $sede = Sede::factory()->create();
+        $alumno = Alumno::factory()->create(['fksede' => $sede->id_sede]);
+
+        $response = $this->actingAs($admin)->get("/alumnos/{$alumno->id_alumno}");
+        $response->assertOk();
+
+        $document = new \DOMDocument();
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $hiddenFreezeAncestors = $xpath->query(
+            '//*[@id="formEditAlumno"]/ancestor::*[@x-show="modalCongelar"]'
+        );
+
+        $this->assertCount(
+            0,
+            $hiddenFreezeAncestors,
+            'El modal de edición no debe quedar dentro del modal de congelamiento oculto.'
+        );
+    }
+
     public function test_fila_muestra_boton_vender_membresia_segun_permiso(): void
     {
         $sede = Sede::factory()->create();

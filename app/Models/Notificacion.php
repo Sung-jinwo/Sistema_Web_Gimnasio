@@ -57,7 +57,7 @@ class Notificacion extends Model
             'membresia_vencida' => 'fa-exclamation-triangle',
             'pago_pendiente' => 'fa-money-bill',
             'pago_vencido' => 'fa-exclamation-circle',
-            'cierre_pendiente' => 'fa-cash-register',
+            'caja_pendiente_cierre' => 'fa-cash-register',
         ];
 
         return $iconos[$this->tipo] ?? 'fa-bell';
@@ -70,7 +70,7 @@ class Notificacion extends Model
             'membresia_vencida' => 'red',
             'pago_pendiente' => 'blue',
             'pago_vencido' => 'red',
-            'cierre_pendiente' => 'orange',
+            'caja_pendiente_cierre' => 'orange',
         ];
 
         return $colores[$this->tipo] ?? 'gray';

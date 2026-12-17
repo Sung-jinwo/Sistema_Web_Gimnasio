@@ -11,7 +11,6 @@ class SedeFactory extends Factory
         return [
             'sede_nombre' => $this->faker->company.' - Sede',
             'sede_direccion' => $this->faker->address,
-            'sede_telefono' => $this->faker->numerify('01-#######'),
             'sede_estado' => true,
         ];
     }

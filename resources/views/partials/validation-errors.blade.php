@@ -13,7 +13,7 @@
 @if(session('success'))
     <script>
         document.addEventListener('alpine:initialized', () => {
-            window.notify.success('{{ session('success') }}');
+            window.notify?.success(@js(session('success')));
         });
     </script>
 @endif
@@ -21,7 +21,7 @@
 @if(session('error'))
     <script>
         document.addEventListener('alpine:initialized', () => {
-            window.notify.error('{{ session('error') }}');
+            window.notify?.error(@js(session('error')));
         });
     </script>
 @endif
@@ -29,7 +29,7 @@
 @if(session('warning'))
     <script>
         document.addEventListener('alpine:initialized', () => {
-            window.notify.warning('{{ session('warning') }}');
+            window.notify?.warning(@js(session('warning')));
         });
     </script>
 @endif
@@ -37,7 +37,7 @@
 @if(session('info'))
     <script>
         document.addEventListener('alpine:initialized', () => {
-            window.notify.info('{{ session('info') }}');
+            window.notify?.info(@js(session('info')));
         });
     </script>
 @endif

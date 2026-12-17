@@ -65,7 +65,7 @@ class CatalogoAuthorizationTest extends TestCase
         $admin = User::factory()->create(['fksede' => $sede->id_sede]);
         $admin->assignRole('Administrador');
         $categoria = Categoria::factory()->create();
-        $producto = Producto::factory()->create(['fksede' => $sede->id_sede, 'fkcategoria' => $categoria->id_categoria]);
+        $producto = Producto::factory()->create(['fkcategoria' => $categoria->id_categoria]);
 
         // El botón de editar debe llamar a editProducto(id) — nunca inyectar @json en el atributo
         // (las comillas escapadas como \u0022 rompían la evaluación de Alpine y el modal no abría).
@@ -85,13 +85,44 @@ class CatalogoAuthorizationTest extends TestCase
         $this->assertDatabaseHas('productos', ['id_productos' => $producto->id_productos, 'prod_nombre' => 'Producto Editado']);
     }
 
+    public function test_crear_producto_registra_stock_inicial_por_sede(): void
+    {
+        $sedeA = Sede::factory()->create();
+        $sedeB = Sede::factory()->create();
+        $admin = User::factory()->create(['fksede' => $sedeA->id_sede]);
+        $admin->assignRole('Administrador');
+        $categoria = Categoria::factory()->create();
+
+        $this->actingAs($admin)->post(
+            route('productos.store'),
+            $this->datosProducto($sedeA, $categoria) + ['stocks' => [$sedeA->id_sede => 12, $sedeB->id_sede => 3]]
+        )->assertRedirect(route('productos.index'));
+
+        $producto = Producto::where('prod_codigo', 'ADMIN-001')->firstOrFail();
+        $this->assertDatabaseHas('producto_sede', ['fkproducto' => $producto->id_productos, 'fksede' => $sedeA->id_sede, 'stock' => 12]);
+        $this->assertDatabaseHas('producto_sede', ['fkproducto' => $producto->id_productos, 'fksede' => $sedeB->id_sede, 'stock' => 3]);
+    }
+
+    public function test_columna_stock_muestra_sedes_en_bajo_stock(): void
+    {
+        $sedeNorte = Sede::factory()->create(['sede_nombre' => 'Sede Norte Unica']);
+        $sedeSur = Sede::factory()->create(['sede_nombre' => 'Sede Sur Unica']);
+        $admin = User::factory()->create(['fksede' => $sedeNorte->id_sede]);
+        $admin->assignRole('Administrador');
+        Producto::factory()->enSede($sedeNorte->id_sede, 0)->enSede($sedeSur->id_sede, 50)->create(['prod_stock_minimo' => 5]);
+
+        $this->actingAs($admin)->get(route('productos.index'))
+            ->assertOk()
+            ->assertSee('title="Bajo stock: Sede Norte Unica"', false);
+    }
+
     public function test_local_solo_consulta_catalogos_y_no_ve_controles_administrativos(): void
     {
         $sede = Sede::factory()->create();
         $local = User::factory()->create(['fksede' => $sede->id_sede]);
         $local->assignRole('Local');
         $membresia = Membresia::factory()->create();
-        $producto = Producto::factory()->create(['fksede' => $sede->id_sede]);
+        $producto = Producto::factory()->create();
 
         $this->assertFalse($local->can('create', Membresia::class));
         $this->assertFalse($local->can('update', $membresia));
@@ -131,10 +162,19 @@ class CatalogoAuthorizationTest extends TestCase
         $redes->assignRole('Redes');
         $asistencia = User::factory()->create(['fksede' => $sede->id_sede]);
         $asistencia->assignRole('Asistencia');
+        $producto = Producto::factory()->create();
 
         $this->actingAs($redes)->get(route('membresias.index'))->assertOk();
-        $this->get(route('productos.index'))->assertForbidden();
+        $this->get(route('productos.index'))
+            ->assertOk()
+            ->assertSee('Productos')
+            ->assertDontSee('Nuevo producto')
+            ->assertDontSee('title="Editar"', false);
+        $this->get(route('categorias.index'))->assertOk();
         $this->post(route('membresias.store'), $this->datosMembresia())->assertForbidden();
+        $this->post(route('productos.store'), [])->assertForbidden();
+        $this->put(route('productos.update', $producto), [])->assertForbidden();
+        $this->delete(route('productos.destroy', $producto))->assertForbidden();
 
         $this->actingAs($asistencia)->get(route('membresias.index'))->assertForbidden();
         $this->get(route('productos.index'))->assertForbidden();
@@ -181,8 +221,8 @@ class CatalogoAuthorizationTest extends TestCase
         $alumno = Alumno::factory()->create(['fksede' => $sede->id_sede]);
         $metodo = MetodoPago::factory()->create();
         $membresia = Membresia::factory()->create(['estado' => 'I']);
-        $productoInactivo = Producto::factory()->create(['fksede' => $sede->id_sede, 'prod_estado' => false, 'prod_cantidad' => 5]);
-        $productoOtraSede = Producto::factory()->create(['fksede' => $otraSede->id_sede, 'prod_estado' => true, 'prod_cantidad' => 5]);
+        $productoInactivo = Producto::factory()->enSede($sede->id_sede, 5)->create(['prod_estado' => false]);
+        $productoOtraSede = Producto::factory()->enSede($otraSede->id_sede, 5)->create(['prod_estado' => true]);
 
         $this->actingAs($local)->postJson(route('ventas.store'), [
             'tipo_venta' => 'membresia',
@@ -223,10 +263,8 @@ class CatalogoAuthorizationTest extends TestCase
             'prod_nombre' => 'Producto Administrado',
             'prod_codigo' => 'ADMIN-001',
             'prod_precio' => 20,
-            'prod_cantidad' => 10,
             'prod_stock_minimo' => 2,
             'fkcategoria' => $categoria->id_categoria,
-            'fksede' => $sede->id_sede,
         ], $cambios);
     }
 }

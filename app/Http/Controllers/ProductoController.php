@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProductoRequest;
 use App\Models\Categoria;
 use App\Models\Producto;
+use App\Models\ProductoSede;
 use App\Models\Sede;
 use Illuminate\Http\Request;
 
@@ -14,13 +15,10 @@ class ProductoController extends Controller
     {
         $this->authorize('viewAny', Producto::class);
 
-        $query = Producto::with(['categoria', 'user', 'sede']);
-        if (auth()->user()->hasRole('Administrador')) {
-            if ($request->filled('sede')) {
-                $query->where('fksede', $request->integer('sede'));
-            }
-        } else {
-            $query->where('fksede', auth()->user()->fksede);
+        $query = Producto::with(['categoria', 'user', 'stocks.sede']);
+        if ($request->filled('sede')) {
+            $sedeId = $request->integer('sede');
+            $query->whereHas('stocks', fn ($q) => $q->where('fksede', $sedeId));
         }
 
         if ($request->has('search') && $request->search) {
@@ -58,10 +56,20 @@ class ProductoController extends Controller
 
         $data = $request->validated();
         $data['fkusers'] = auth()->id();
-        $data['fksede'] = auth()->user()->hasRole('Administrador') ? $request->integer('fksede') : auth()->user()->fksede;
         $data['prod_estado'] = true;
+        $iniciales = $data['stocks'] ?? [];
+        unset($data['stocks']);
 
         $producto = Producto::create($data);
+
+        // Todo producto nuevo nace con el stock indicado (0 si no se indica) en cada sede activa.
+        $sedeIds = Sede::where('sede_estado', true)->pluck('id_sede');
+        foreach ($sedeIds as $sedeId) {
+            ProductoSede::firstOrCreate(
+                ['fkproducto' => $producto->id_productos, 'fksede' => $sedeId],
+                ['stock' => (int) ($iniciales[$sedeId] ?? 0), 'estado' => true]
+            );
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -77,7 +85,7 @@ class ProductoController extends Controller
 
     public function show(string $id)
     {
-        $producto = Producto::with(['categoria', 'user', 'sede'])->findOrFail($id);
+        $producto = Producto::with(['categoria', 'user', 'stocks.sede'])->findOrFail($id);
         $this->authorize('view', $producto);
 
         return view('productos.show', compact('producto'));
@@ -102,13 +110,13 @@ class ProductoController extends Controller
             $producto = Producto::findOrFail($id);
             $this->authorize('update', $producto);
             $data = $request->validated();
-            if (! auth()->user()->hasRole('Administrador')) {
-                unset($data['fksede']);
-            }
 
             if (! isset($data['fkusers'])) {
                 $data['fkusers'] = $producto->fkusers ?? auth()->id();
             }
+
+            // El stock por sede se gestiona en el endpoint dedicado, no aquí.
+            unset($data['stocks']);
 
             $producto->update($data);
 
@@ -130,6 +138,92 @@ class ProductoController extends Controller
             return redirect()->route('productos.index')
                 ->withErrors(['error' => 'Producto no encontrado']);
         }
+    }
+
+    /**
+     * Stock del producto por sede (alimenta el modal de stock).
+     */
+    public function stock(Request $request, string $id)
+    {
+        $producto = Producto::with('stocks.sede')->findOrFail($id);
+        $this->authorize('view', $producto);
+
+        $pivots = $this->pivotsVisibles($producto, $request->user());
+
+        if ($request->expectsJson()) {
+            return response()->json($pivots->values());
+        }
+
+        return redirect()->route('productos.index');
+    }
+
+    /**
+     * Ajusta el stock por sede. El administrador edita todas las sedes activas;
+     * el local solo la suya (requiere permiso productos.stock).
+     */
+    public function ajustarStock(Request $request, string $id)
+    {
+        $producto = Producto::findOrFail($id);
+        $this->authorize('ajustarStock', $producto);
+
+        $datos = $request->validate([
+            'stocks' => 'required|array|min:1',
+            'stocks.*' => 'integer|min:0|max:1000000',
+        ]);
+
+        $usuario = $request->user();
+        $permitidas = $usuario->hasRole('Administrador')
+            ? Sede::where('sede_estado', true)->pluck('id_sede')->map(fn ($sedeId) => (int) $sedeId)->all()
+            : [(int) $usuario->fksede];
+
+        foreach ($datos['stocks'] as $sedeId => $cantidad) {
+            if (! in_array((int) $sedeId, $permitidas, true)) {
+                abort(403, 'No tienes permiso para ajustar el stock de esa sede.');
+            }
+            ProductoSede::updateOrCreate(
+                ['fkproducto' => $producto->id_productos, 'fksede' => (int) $sedeId],
+                ['stock' => (int) $cantidad]
+            );
+        }
+
+        $pivots = $this->pivotsVisibles($producto->fresh(), $usuario);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Stock actualizado exitosamente',
+                'stocks' => $pivots->values(),
+            ]);
+        }
+
+        return redirect()->route('productos.index')
+            ->with('success', 'Stock actualizado exitosamente');
+    }
+
+    private function pivotsVisibles(Producto $producto, $usuario)
+    {
+        $sedeIds = $usuario->hasRole('Administrador')
+            ? Sede::where('sede_estado', true)->orderBy('sede_nombre')->pluck('id_sede')
+            : collect([(int) $usuario->fksede]);
+
+        $existentes = $producto->stocks->keyBy('fksede');
+
+        return $sedeIds->map(function ($sedeId) use ($producto, $existentes) {
+            $pivot = $existentes->get((int) $sedeId);
+            if (! $pivot) {
+                $pivot = new ProductoSede([
+                    'fkproducto' => $producto->id_productos,
+                    'fksede' => (int) $sedeId,
+                    'stock' => 0,
+                    'estado' => true,
+                ]);
+            }
+            if (! $pivot->relationLoaded('sede')) {
+                $pivot->setRelation('sede', Sede::find($sedeId));
+            }
+
+            return $pivot;
+        });
     }
 
     public function destroy(Request $request, string $id)

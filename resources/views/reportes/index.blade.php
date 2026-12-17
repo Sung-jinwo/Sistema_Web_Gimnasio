@@ -84,6 +84,19 @@
             </div>
         </a>
 
+        {{-- Reporte de Eventos --}}
+        <a href="{{ route('reportes.eventos') }}" class="bg-white rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-pink-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-calendar-days text-pink-600 text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-900">Eventos</h3>
+                    <p class="text-sm text-gray-500">Pagados vs asistieron por fecha</p>
+                </div>
+            </div>
+        </a>
+
         {{-- Reporte de Vencimientos --}}
         <a href="{{ route('reportes.vencimientos') }}" class="bg-white rounded-lg shadow-sm p-6 hover:shadow-md transition-shadow">
             <div class="flex items-center gap-4">

@@ -1,12 +1,6 @@
 {{-- Modal Crear Alumno usando el componente reutilizable --}}
 
-<div x-data="{
-    generarCodigo() {
-        const random = Math.floor(1000 + Math.random() * 9000);
-        this.$refs.codigoInput.value = random;
-        window.notify.success('Código generado: ' + random);
-    }
-}">
+<div>
 
 <x-modal-form 
     show="showCreateModal"
@@ -24,7 +18,7 @@
     </x-slot:icon>
 
     {{-- Contenido del formulario --}}
-    <form id="formCreateAlumno" action="{{ route('alumnos.store') }}" method="POST" class="space-y-6">
+    <form id="formCreateAlumno" action="{{ route('alumnos.store') }}" method="POST" data-no-loader class="space-y-6">
         @csrf
 
         <div data-form-errors class="hidden p-4 bg-red-50 border-l-4 border-red-500 rounded" role="alert">
@@ -44,35 +38,6 @@
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {{-- Código con Generador --}}
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                        Código de Alumno <span class="text-red-500">*</span>
-                    </label>
-                    <div class="flex gap-2">
-                        
-                        <input
-                            type="text"
-                            id="alum_codigo"
-                            name="alum_codigo"
-                            x-ref="codigoInput"
-                            required
-                            readonly
-                            maxlength="4"
-                            class="w-28 px-3 py-2.5 border border-gray-300 rounded-lg bg-gray-50 text-gray-900 font-medium focus:ring-2 focus:ring-pink-500 focus:border-transparent"
-                            placeholder="####">
-                        <button
-                            type="button"
-                            @click="generarCodigo()"
-                            class="px-4 py-2.5 bg-pink-600 text-white rounded-lg hover:bg-pink-700 active:bg-pink-800 transition-colors flex items-center gap-2 whitespace-nowrap shadow-sm hover:shadow-md"
-                            title="Generar código aleatorio">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                            </svg>
-                            <span class="hidden sm:inline">Generar</span>
-                        </button>
-                    </div>
-                </div>
 
                 {{-- Nombre --}}
                 <div>
@@ -267,11 +232,11 @@
 
     {{-- Footer con botones --}}
     <x-slot:footer>
-        <div class="flex flex-col sm:flex-row gap-3">
+        <div class="flex flex-col sm:flex-row gap-3 pt-4">
             <button
                 type="button"
                 @click="showCreateModal = false"
-                class="flex-1 px-4 py-2.5 border-2 border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-100 active:bg-gray-200 transition-colors flex items-center justify-center gap-2">
+                class="flex-1 min-h-[44px] px-4 py-2.5 border-2 border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-100 active:bg-gray-200 transition-colors flex items-center justify-center gap-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                 </svg>

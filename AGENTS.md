@@ -39,7 +39,7 @@ Test individual: `php artisan test --filter=TestClassName` o `php artisan test t
 - **Policies** (`app/Policies/`): Alumno, Venta, Pago, Gasto, Caja, Comision, Sede, Usuario, MembresiaAlumno, AuditLog.
 - **Form Requests** (`app/Http/Requests/`): validaciones por módulo.
 - **View Components** (`app/View/Components/`): `Sidebar` (menú por roles + `canAccessMenuItem()`).
-- **Vistas**: `resources/views/{módulo}/`. Componentes Blade: `x-button`, `x-badge`, `x-table`, `x-modal`, `x-modal-form`, `x-search-input`, `x-select-filter`, `x-toast-notifications`, `x-page-loader`, `x-stat-card`, `x-notification-dropdown`, iconos `x-icon-*`.
+- **Vistas**: `resources/views/{módulo}/`. Componentes Blade: `x-button`, `x-badge`, `x-table`, `x-modal`, `x-modal-form`, `x-search-input`, `x-select-filter`, `x-toast-notifications`, `x-stat-card`, `x-notification-dropdown`, iconos `x-icon-*`.
 - **Frontend**: Tailwind 4 (Vite), Alpine.js, Font Awesome 6 CDN, fuente Inter. Layout `layouts/app.blade.php`.
 
 ## Módulos (lo que hace el sistema)
@@ -49,6 +49,7 @@ Test individual: `php artisan test --filter=TestClassName` o `php artisan test t
 | Dashboard | — | Vista diferenciada por rol (`dashboard/{admin,local,redes,asistencia}`) + `/graficos` |
 | Alumnos | `alumnos.*` | CRUD, ficha con tabs (info, membresías, pagos, asistencias), control por sede, SoftDeletes |
 | Asistencia | `asistencias.*` | Registro con `tipo_ingreso` (codigo/dni/qr/huella); vista pública sin auth en `/asistencia` |
+| Eventos | `eventos.*` | Actividades por día (separado de membresías): inscripciones, control de pagos (completo/pendiente) y asistencia (marcar/desmarcar). Cupo opcional por evento. |
 | Membresías | `membresias.*` | Catálogo (`membresias`) + historial por alumno (`membresias_alumno`), asignar/renovar |
 | Productos | `productos.*` | CRUD con stock y stock mínimo |
 | Ventas | `ventas.*` | 3 tipos: `producto`, `membresia`, `rapida`; ventas reservadas; stock automático; transacciones |

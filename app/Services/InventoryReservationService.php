@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Producto;
+use App\Models\ProductoSede;
 use App\Models\Venta;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +19,7 @@ class InventoryReservationService
             }
 
             foreach ($venta->detalles()->orderBy('fkproducto')->get() as $detalle) {
-                Producto::whereKey($detalle->fkproducto)->increment('prod_cantidad', $detalle->cantidad);
+                ProductoSede::ajustarStock($detalle->fkproducto, $venta->fksede, $detalle->cantidad);
             }
 
             $venta->update([
@@ -43,10 +44,16 @@ class InventoryReservationService
             ->lockForUpdate()
             ->get()
             ->keyBy('id_productos');
+        $pivots = ProductoSede::deSede($venta->fksede)
+            ->whereIn('fkproducto', $detalles->pluck('fkproducto'))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('fkproducto');
 
         foreach ($detalles as $detalle) {
             $producto = $productos->get($detalle->fkproducto);
-            if (! $producto || ! $producto->prod_estado || $producto->prod_cantidad < $detalle->cantidad) {
+            $pivot = $pivots->get($detalle->fkproducto);
+            if (! $producto || ! $producto->prod_estado || ! $pivot || ! $pivot->estado || $pivot->stock < $detalle->cantidad) {
                 throw ValidationException::withMessages([
                     'monto' => 'No hay stock suficiente para completar esta reserva.',
                 ]);
@@ -54,7 +61,7 @@ class InventoryReservationService
         }
 
         foreach ($detalles as $detalle) {
-            $productos->get($detalle->fkproducto)->decrement('prod_cantidad', $detalle->cantidad);
+            $pivots->get($detalle->fkproducto)->decrement('stock', $detalle->cantidad);
         }
 
         $venta->update(['stock_liberado_at' => null, 'estado_venta' => 'reservado']);
@@ -67,7 +74,7 @@ class InventoryReservationService
         }
 
         foreach ($venta->detalles()->orderBy('fkproducto')->get() as $detalle) {
-            Producto::whereKey($detalle->fkproducto)->increment('prod_cantidad', $detalle->cantidad);
+            ProductoSede::ajustarStock($detalle->fkproducto, $venta->fksede, $detalle->cantidad);
         }
     }
 }

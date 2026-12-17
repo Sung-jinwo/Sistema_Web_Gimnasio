@@ -27,8 +27,7 @@ class CommissionServiceTest extends TestCase
     public function test_calculates_commission_for_product_sale(): void
     {
         $sede = Sede::factory()->create();
-        $producto = Producto::factory()->create([
-            'fksede' => $sede->id_sede,
+        $producto = Producto::factory()->enSede($sede->id_sede)->create([
             'prod_precio' => 100.00,
             'comision' => 10.00,
         ]);

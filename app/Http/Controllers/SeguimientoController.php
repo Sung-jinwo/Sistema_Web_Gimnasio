@@ -86,9 +86,12 @@ class SeguimientoController extends Controller
         $this->authorizeSeguimiento();
 
         $alumno = Alumno::query()
-            ->when(! auth()->user()->hasRole('Administrador'), function ($query) {
+            ->when(auth()->user()->hasRole('Local') && auth()->user()->fksede, function ($query) {
                 $query->where('fksede', auth()->user()->fksede)
                     ->where('fkuser', auth()->id());
+            })
+            ->when(auth()->user()->hasRole('Redes'), function ($query) {
+                $query->where('fkuser', auth()->id());
             })
             ->findOrFail($alumnoId);
         $tipo = $request->input('tipo', 'vencimiento');

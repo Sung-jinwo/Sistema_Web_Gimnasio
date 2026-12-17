@@ -9,13 +9,45 @@ class AlumnoRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        if (! $this->filled('alum_codigo')) {
-            do {
-                $codigo = (string) random_int(1000, 9999);
-            } while (Alumno::withTrashed()->where('alum_codigo', $codigo)->exists());
-
-            $this->merge(['alum_codigo' => $codigo]);
+        if ($this->filled('alum_codigo')) {
+            return;
         }
+
+        // En edición, conservar el código existente del alumno (no regenerarlo).
+        $alumno = $this->route('alumno');
+        if (is_object($alumno) && ! empty($alumno->alum_codigo)) {
+            $this->merge(['alum_codigo' => $alumno->alum_codigo]);
+
+            return;
+        }
+        if (is_numeric($alumno)) {
+            $existente = Alumno::withTrashed()->find($alumno);
+            if ($existente && ! empty($existente->alum_codigo)) {
+                $this->merge(['alum_codigo' => $existente->alum_codigo]);
+
+                return;
+            }
+        }
+
+        // Creación: código secuencial ALU000001, ALU000002, ... (siguiente al mayor existente, incluidos eliminados).
+        $ultimo = Alumno::withTrashed()
+            ->where('alum_codigo', 'like', 'ALU%')
+            ->pluck('alum_codigo')
+            ->map(function ($codigo) {
+                if (preg_match('/^ALU(\d+)$/', (string) $codigo, $m)) {
+                    return (int) $m[1];
+                }
+
+                return 0;
+            })
+            ->max() ?? 0;
+
+        do {
+            $ultimo++;
+            $codigo = 'ALU'.str_pad((string) $ultimo, 6, '0', STR_PAD_LEFT);
+        } while (Alumno::withTrashed()->where('alum_codigo', $codigo)->exists());
+
+        $this->merge(['alum_codigo' => $codigo]);
     }
 
     /**

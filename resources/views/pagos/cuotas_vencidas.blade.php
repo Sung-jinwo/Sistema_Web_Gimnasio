@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Cuotas vencidas')
+@section('page-title', 'Cuotas vencidas')
+@section('page-subtitle', 'Cuotas con fecha de pago vencida')
 
 @section('content')
-<div x-data="{ showAbonarModal: false }" class="container mx-auto px-4 py-6">
+<div x-data="{ showAbonarModal: {{ $errors->any() ? 'true' : 'false' }} }" class="container mx-auto px-4 py-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Cuotas Vencidas</h1>
         <a href="{{ route('pagos.incompletos') }}" class="inline-flex items-center px-3 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition text-sm">
             <i class="fas fa-arrow-left mr-1"></i> Volver a Pagos Incompletos
         </a>
@@ -76,7 +76,7 @@
         @endif
     </div>
 
-    <x-modal-form show="showAbonarModal" title="Abonar a Cuota Vencida" subtitle="Ingrese el monto a abonar" icon='<i class="fas fa-money-bill-wave text-white"></i>' size="sm" headerColor="green">
+    <x-modal-form show="showAbonarModal" title="Abonar a Cuota Vencida" subtitle="Ingrese el monto a abonar" icon='<i class="fas fa-money-bill-wave text-white"></i>' size="sm" headerColor="pink">
         <form id="abonarForm" method="POST" class="space-y-4">
             @csrf
             <div>
@@ -85,11 +85,11 @@
                 <p class="text-xs text-gray-500 mt-1">Saldo disponible: <span id="saldoDisponible">S/ 0.00</span></p>
             </div>
 
-            <div class="flex gap-3 pt-4">
-                <button type="button" @click="showAbonarModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showAbonarModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
                     Cancelar
                 </button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
                     Abonar
                 </button>
             </div>

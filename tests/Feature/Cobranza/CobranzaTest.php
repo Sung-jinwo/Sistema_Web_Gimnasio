@@ -38,10 +38,8 @@ class CobranzaTest extends TestCase
     public function test_partial_sale_creates_initial_payment_and_is_settled_from_collections(): void
     {
         $alumno = Alumno::factory()->create(['fksede' => $this->sede->id_sede]);
-        $producto = Producto::factory()->create([
-            'fksede' => $this->sede->id_sede,
+        $producto = Producto::factory()->enSede($this->sede->id_sede, 5)->create([
             'prod_precio' => 100,
-            'prod_cantidad' => 5,
         ]);
 
         $this->actingAs($this->admin)->post(route('ventas.store'), [

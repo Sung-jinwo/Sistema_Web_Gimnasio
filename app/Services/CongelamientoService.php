@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Alumno;
+use App\Models\Membresia;
 use App\Models\MembresiaAjusteVigencia;
 use App\Models\MembresiaAlumno;
 use App\Models\MembresiaCongelamiento;
@@ -27,6 +28,9 @@ class CongelamientoService
 
             if (! $membresia->membresia?->permite_congelamiento) {
                 throw ValidationException::withMessages(['plan' => 'Este plan no permite congelamiento.']);
+            }
+            if (! $this->esMembresiaLarga($membresia->membresia)) {
+                throw ValidationException::withMessages(['plan' => 'Solo se pueden congelar membresías de más de 6 meses.']);
             }
             if ($membresia->estado !== 'activa' || $membresia->fecha_fin < $hoy) {
                 throw ValidationException::withMessages(['membresia' => 'Solo se puede congelar una membresía vigente.']);
@@ -228,6 +232,7 @@ class CongelamientoService
         $hoy = today()->format('Y-m-d');
 
         return (bool) $membresia->membresia?->permite_congelamiento
+            && $this->esMembresiaLarga($membresia->membresia)
             && $membresia->estado === 'activa'
             && $membresia->fecha_fin >= $hoy
             && ! $membresia->congelamientos()
@@ -236,6 +241,54 @@ class CongelamientoService
                     MembresiaCongelamiento::ESTADO_ACTIVO,
                     MembresiaCongelamiento::ESTADO_FINALIZADO,
                 ])->exists();
+    }
+
+    /**
+     * Una membresía es "larga" (>6 meses) si su duración supera los 180 días.
+     * Soporta planes por días (mem_duracion) y por rango de fechas fijas.
+     */
+    public function esMembresiaLarga(?Membresia $plan): bool
+    {
+        if (! $plan) {
+            return false;
+        }
+
+        if ($plan->modalidad === 'por_fechas' && $plan->fecha_inicio_fija && $plan->fecha_fin_fija) {
+            $dias = Carbon::parse($plan->fecha_inicio_fija)->diffInDays(Carbon::parse($plan->fecha_fin_fija)) + 1;
+        } else {
+            $dias = (int) $plan->mem_duracion;
+        }
+
+        return $dias > 180;
+    }
+
+    /**
+     * Devuelve el motivo por el cual NO se puede congelar (null si sí se puede).
+     */
+    public function motivoNoCongelable(MembresiaAlumno $membresia): ?string
+    {
+        $plan = $membresia->membresia;
+        $hoy = today()->format('Y-m-d');
+
+        if (! $plan?->permite_congelamiento) {
+            return 'El plan no permite congelamiento.';
+        }
+        if (! $this->esMembresiaLarga($plan)) {
+            return 'Solo membresías de más de 6 meses.';
+        }
+        if ($membresia->estado !== 'activa' || $membresia->fecha_fin < $hoy) {
+            return 'La membresía no está vigente.';
+        }
+        if ($membresia->congelamientos()
+            ->whereIn('estado', [
+                MembresiaCongelamiento::ESTADO_PROGRAMADO,
+                MembresiaCongelamiento::ESTADO_ACTIVO,
+                MembresiaCongelamiento::ESTADO_FINALIZADO,
+            ])->exists()) {
+            return 'Ya consumió su congelamiento.';
+        }
+
+        return null;
     }
 
     public function puedeAjustar(MembresiaAlumno $membresia): bool

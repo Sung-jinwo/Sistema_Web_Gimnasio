@@ -8,6 +8,7 @@ use App\Models\Sede;
 use App\Models\Sexo;
 use App\Services\AlumnoService;
 use App\Services\AuditService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class AlumnoController extends Controller
@@ -88,6 +89,15 @@ class AlumnoController extends Controller
         if (request()->user()->can('update', $alumno)) {
             $ficha['sedes'] = Sede::where('sede_estado', true)->orderBy('sede_nombre')->get();
             $ficha['sexos'] = Sexo::orderBy('sexo_nombre')->get();
+        }
+
+        if (request()->user()->hasRole('Administrador')) {
+            $ficha['alumnosTransferencia'] = Alumno::where('alum_estado', true)
+                ->where('id_alumno', '!=', $alumno->id_alumno)
+                ->orderBy('alum_nombre')
+                ->get(['id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc']);
+        } else {
+            $ficha['alumnosTransferencia'] = collect();
         }
 
         return view('alumnos.show', $ficha);
@@ -172,5 +182,51 @@ class AlumnoController extends Controller
 
         return redirect()->route('alumnos.index')
             ->with('success', 'Alumno eliminado exitosamente');
+    }
+
+    public function boleta(Alumno $alumno)
+    {
+        $this->authorize('view', $alumno);
+        $alumno->load('sede', 'padres', 'membresiasAlumno.membresia', 'membresiasAlumno.venta.metodo');
+
+        $pdf = Pdf::loadView('alumnos.pdf.boleta', compact('alumno'));
+
+        if (request()->boolean('preview')) {
+            return response()->stream(function () use ($pdf) {
+                echo $pdf->output();
+            }, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="boleta_'.$alumno->id_alumno.'.pdf"',
+                'X-Frame-Options' => 'SAMEORIGIN',
+                'Content-Security-Policy' => "frame-ancestors 'self'",
+            ]);
+        }
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, 'boleta_'.$alumno->id_alumno.'.pdf', ['Content-Type' => 'application/pdf']);
+    }
+
+    public function contrato(Alumno $alumno)
+    {
+        $this->authorize('view', $alumno);
+        $alumno->load('sede', 'padres', 'membresiasAlumno.membresia', 'membresiasAlumno.venta.metodo');
+
+        $pdf = Pdf::loadView('alumnos.pdf.contrato', compact('alumno'));
+
+        if (request()->boolean('preview')) {
+            return response()->stream(function () use ($pdf) {
+                echo $pdf->output();
+            }, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="contrato_'.$alumno->id_alumno.'.pdf"',
+                'X-Frame-Options' => 'SAMEORIGIN',
+                'Content-Security-Policy' => "frame-ancestors 'self'",
+            ]);
+        }
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, 'contrato_'.$alumno->id_alumno.'.pdf', ['Content-Type' => 'application/pdf']);
     }
 }

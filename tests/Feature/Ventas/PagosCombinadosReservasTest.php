@@ -7,6 +7,7 @@ use App\Models\Alumno;
 use App\Models\Membresia;
 use App\Models\MetodoPago;
 use App\Models\Producto;
+use App\Models\ProductoSede;
 use App\Models\Sede;
 use App\Models\User;
 use App\Models\Venta;
@@ -43,7 +44,7 @@ class PagosCombinadosReservasTest extends TestCase
     public function test_producto_admite_dos_cobros_reales_y_calcula_el_saldo_en_backend(): void
     {
         $alumno = Alumno::factory()->create(['fksede' => $this->sede->id_sede]);
-        $producto = Producto::factory()->create(['fksede' => $this->sede->id_sede, 'prod_precio' => 100, 'prod_cantidad' => 5]);
+        $producto = Producto::factory()->enSede($this->sede->id_sede, 5)->create(['prod_precio' => 100]);
 
         $this->actingAs($this->admin)->post(route('ventas.store'), [
             'tipo_venta' => 'producto', 'fkalum' => $alumno->id_alumno,
@@ -66,7 +67,7 @@ class PagosCombinadosReservasTest extends TestCase
     public function test_rechaza_metodos_repetidos_y_suma_superior_al_total(): void
     {
         $alumno = Alumno::factory()->create(['fksede' => $this->sede->id_sede]);
-        $producto = Producto::factory()->create(['fksede' => $this->sede->id_sede, 'prod_precio' => 50, 'prod_cantidad' => 5]);
+        $producto = Producto::factory()->enSede($this->sede->id_sede, 5)->create(['prod_precio' => 50]);
         $base = ['tipo_venta' => 'producto', 'fkalum' => $alumno->id_alumno, 'fkproducto' => $producto->id_productos, 'cantidad' => 1];
 
         $this->actingAs($this->admin)->post(route('ventas.store'), $base + ['cobros' => [
@@ -139,7 +140,7 @@ class PagosCombinadosReservasTest extends TestCase
 
     public function test_venta_rapida_y_pase_diario_anonimo_exigen_pago_total(): void
     {
-        $producto = Producto::factory()->create(['fksede' => $this->sede->id_sede, 'prod_precio' => 40, 'prod_cantidad' => 5]);
+        $producto = Producto::factory()->enSede($this->sede->id_sede, 5)->create(['prod_precio' => 40]);
         $pase = Membresia::factory()->create(['mem_precio' => 30, 'mem_duracion' => 1]);
         $mensual = Membresia::factory()->create(['mem_precio' => 100, 'mem_duracion' => 30]);
 
@@ -174,14 +175,14 @@ class PagosCombinadosReservasTest extends TestCase
         $venta->cuotas()->update(['fecha_acordada' => today()->subDays(14)]);
 
         $this->artisan('ventas:procesar-vencimientos')->assertSuccessful();
-        $this->assertEquals(10, $venta->detalles->first()->producto->fresh()->prod_cantidad);
+        $this->assertEquals(10, $venta->detalles->first()->producto->fresh()->stockEn($this->sede->id_sede));
         $this->assertSame('reserva_vencida', $venta->fresh()->estado_venta);
         $this->assertNotNull($venta->fresh()->stock_liberado_at);
         $this->assertEquals(40, $venta->comisiones()->first()->comision_base);
         $this->assertEquals(10, $venta->comisiones()->first()->penalizacion);
 
         $this->artisan('ventas:procesar-vencimientos')->assertSuccessful();
-        $this->assertEquals(10, $venta->detalles->first()->producto->fresh()->prod_cantidad);
+        $this->assertEquals(10, $venta->detalles->first()->producto->fresh()->stockEn($this->sede->id_sede));
     }
 
     public function test_reserva_liberada_solo_la_cobra_admin_y_requiere_stock_para_el_pago_final(): void
@@ -198,17 +199,18 @@ class PagosCombinadosReservasTest extends TestCase
             'monto' => $venta->saldo, 'fkmetodo' => $this->efectivo->id_metod,
         ])->assertForbidden();
 
-        $producto->update(['prod_cantidad' => 1]);
+        // El stock vive en el pivot por sede.
+        ProductoSede::deSede($this->sede->id_sede)->where('fkproducto', $producto->id_productos)->update(['stock' => 1]);
         $this->actingAs($this->admin)->post(route('cobranza.abonar', $venta), [
             'monto' => $venta->saldo, 'fkmetodo' => $this->efectivo->id_metod,
         ])->assertSessionHasErrors('monto');
         $this->assertEquals(1, Abono::where('fkventa', $venta->id_venta)->count());
 
-        $producto->update(['prod_cantidad' => 5]);
+        ProductoSede::deSede($this->sede->id_sede)->where('fkproducto', $producto->id_productos)->update(['stock' => 5]);
         $this->post(route('cobranza.abonar', $venta), [
             'monto' => $venta->fresh()->saldo, 'fkmetodo' => $this->tarjeta->id_metod,
         ])->assertRedirect();
-        $this->assertEquals(3, $producto->fresh()->prod_cantidad);
+        $this->assertEquals(3, ProductoSede::deSede($this->sede->id_sede)->where('fkproducto', $producto->id_productos)->first()->stock);
         $this->assertSame('completado', $venta->fresh()->estado_venta);
         $this->assertEquals(0, $venta->fresh()->saldo);
     }
@@ -220,10 +222,10 @@ class PagosCombinadosReservasTest extends TestCase
         $venta->cuotas()->update(['fecha_acordada' => today()->subDay()]);
         $this->artisan('ventas:procesar-vencimientos')->assertSuccessful();
         $producto = $venta->detalles->first()->producto;
-        $stock = $producto->fresh()->prod_cantidad;
+        $stock = $producto->fresh()->stockEn($this->sede->id_sede);
 
         $this->actingAs($this->admin)->post(route('ventas.anular', $venta), ['motivo_anulacion' => 'Cliente desistió'])->assertRedirect(route('ventas.index'));
-        $this->assertEquals($stock, $producto->fresh()->prod_cantidad);
+        $this->assertEquals($stock, $producto->fresh()->stockEn($this->sede->id_sede));
     }
 
     public function test_comision_no_se_puede_liquidar_mientras_la_venta_tenga_saldo(): void
@@ -243,9 +245,9 @@ class PagosCombinadosReservasTest extends TestCase
     private function crearReservaProducto(int $cantidad, float $comision): Venta
     {
         $alumno = Alumno::factory()->create(['fksede' => $this->sede->id_sede]);
-        $producto = Producto::factory()->create([
-            'fksede' => $this->sede->id_sede, 'prod_precio' => 50,
-            'prod_cantidad' => 10, 'comision' => $comision,
+        $producto = Producto::factory()->enSede($this->sede->id_sede, 10)->create([
+            'prod_precio' => 50,
+            'comision' => $comision,
         ]);
         $this->actingAs($this->admin)->post(route('ventas.store'), [
             'tipo_venta' => 'producto', 'fkalum' => $alumno->id_alumno,

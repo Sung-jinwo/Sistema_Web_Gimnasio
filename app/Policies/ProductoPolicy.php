@@ -14,11 +14,8 @@ class ProductoPolicy
 
     public function view(User $user, Producto $producto): bool
     {
-        if (! $user->can('productos.ver')) {
-            return false;
-        }
-
-        return $user->hasRole('Administrador') || $user->fksede === $producto->fksede;
+        // El catálogo es global; el alcance por sede vive en el stock (producto_sede).
+        return $user->can('productos.ver');
     }
 
     public function create(User $user): bool
@@ -34,5 +31,14 @@ class ProductoPolicy
     public function delete(User $user, Producto $producto): bool
     {
         return $this->update($user, $producto);
+    }
+
+    public function ajustarStock(User $user, Producto $producto): bool
+    {
+        if ($user->hasRole('Administrador')) {
+            return true;
+        }
+
+        return $user->can('productos.stock');
     }
 }

@@ -86,7 +86,7 @@ class GastoController extends Controller
 
         $gasto = DB::transaction(function () use ($data, $caja) {
             $cajaBloqueada = \App\Models\Caja::lockForUpdate()->find($caja->id_caja);
-            if (! $cajaBloqueada || $cajaBloqueada->estado !== 'abierta' || ! $cajaBloqueada->fecha_operativa?->isSameDay(today())) {
+            if (! $cajaBloqueada || $cajaBloqueada->estado !== 'abierta' || ! $cajaBloqueada->fecha_operativa?->isSameDay(\App\Services\CashClosingService::fechaOperativaActual())) {
                 throw ValidationException::withMessages(['caja' => 'La caja ya no está disponible para registrar el gasto.']);
             }
 
@@ -197,7 +197,7 @@ class GastoController extends Controller
             ]);
         }
 
-        return redirect()->route('gastos.index')
+        return redirect()->to($request->input('redirect_to', route('gastos.index')))
             ->with('success', 'Gasto aprobado exitosamente');
     }
 
@@ -240,7 +240,7 @@ class GastoController extends Controller
             ]);
         }
 
-        return redirect()->route('gastos.index')
+        return redirect()->to($request->input('redirect_to', route('gastos.index')))
             ->with('success', 'Gasto rechazado exitosamente');
     }
 }

@@ -5,7 +5,7 @@
 
 @section('content')
 <div
-    x-data="{ modal: false, editando: false, id: null, nombre: '', nuevo() { this.editando = false; this.nombre = ''; this.modal = true }, editar(id, nombre) { this.editando = true; this.id = id; this.nombre = nombre; this.modal = true } }"
+    x-data="{ modal: {{ $errors->any() ? 'true' : 'false' }}, editando: false, id: null, nombre: '', nuevo() { this.editando = false; this.nombre = ''; this.modal = true }, editar(id, nombre) { this.editando = true; this.id = id; this.nombre = nombre; this.modal = true } }"
     class="w-full space-y-5"
 >
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -80,9 +80,9 @@
                     <label for="cat_nombre" class="block text-sm font-medium text-gray-700 mb-1">Nombre <span class="text-red-500">*</span></label>
                     <input id="cat_nombre" x-model="nombre" name="cat_nombre" maxlength="50" required placeholder="Ej. Suplementos" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
-                <div class="flex gap-3">
-                    <button type="button" @click="modal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                    <button class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">Guardar</button>
+                <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                    <button type="button" @click="modal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
+                    <button class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">Guardar</button>
                 </div>
             </form>
         </x-modal-form>

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Abono;
 use App\Models\Caja;
+use App\Models\MetodoPago;
 use App\Models\Cuota;
 use App\Models\Pago;
 use App\Models\Venta;
@@ -25,6 +26,9 @@ class PaymentService
             if ($monto <= 0) {
                 continue;
             }
+            $metodo = MetodoPago::find($cobro['fkmetodo']);
+            $recargo = $this->esTarjeta($metodo) ? round($monto * 0.05, 2) : 0.0;
+
             $abono = Abono::create([
                 'fkventa' => $venta->id_venta,
                 'fkmetodo' => $cobro['fkmetodo'],
@@ -32,6 +36,7 @@ class PaymentService
                 'fkcaja' => $venta->fkcaja,
                 'fkuser' => $venta->fkusers,
                 'monto' => $monto,
+                'recargo' => $recargo,
                 'fecha_abono' => now(),
                 'num_comprobante' => $datos['num_comprobante'] ?? null,
                 'observacion' => count($cobros) > 1 ? 'Cobro inicial '.($indice + 1).' de la venta' : 'Cobro inicial de la venta',
@@ -59,7 +64,7 @@ class PaymentService
         return DB::transaction(function () use ($ventaId, $datos) {
             $venta = Venta::lockForUpdate()->findOrFail($ventaId);
             $caja = Caja::lockForUpdate()->find($datos['fkcaja'] ?? null);
-            if (! $caja || $caja->estado !== 'abierta' || ! $caja->fecha_operativa?->isSameDay(today())) {
+            if (! $caja || $caja->estado !== 'abierta' || ! $caja->fecha_operativa?->isSameDay(\App\Services\CashClosingService::fechaOperativaActual())) {
                 throw ValidationException::withMessages(['caja' => 'La caja ya no está disponible para registrar el abono.']);
             }
             $monto = (float) $datos['monto'];
@@ -78,6 +83,9 @@ class PaymentService
                 $venta->refresh();
             }
 
+            $metodoAbono = MetodoPago::find($datos['fkmetodo']);
+            $recargoAbono = $this->esTarjeta($metodoAbono) ? round($monto * 0.05, 2) : 0.0;
+
             $abono = Abono::create([
                 'fkventa' => $venta->id_venta,
                 'fkmetodo' => $datos['fkmetodo'],
@@ -85,6 +93,7 @@ class PaymentService
                 'fkcaja' => $datos['fkcaja'] ?? $venta->fkcaja,
                 'fkuser' => $datos['fkuser'] ?? auth()->id() ?? $venta->fkusers,
                 'monto' => $monto,
+                'recargo' => $recargoAbono,
                 'fecha_abono' => $datos['fecha_abono'] ?? now(),
                 'num_comprobante' => $datos['num_comprobante'] ?? null,
                 'observacion' => $datos['observacion'] ?? null,
@@ -267,5 +276,17 @@ class PaymentService
     private function auditarAbono(Abono $abono): void
     {
         $this->auditService->registrarCreacion('cobranza', 'Abono', $abono->id_abono, $abono->toArray(), $abono->fkuser);
+    }
+
+    protected function esTarjeta(?MetodoPago $metodo): bool
+    {
+        if (! $metodo) {
+            return false;
+        }
+        if ($metodo->es_tarjeta) {
+            return true;
+        }
+
+        return str_contains(strtolower((string) $metodo->metod_nombre), 'tarjeta');
     }
 }

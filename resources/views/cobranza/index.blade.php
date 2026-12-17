@@ -5,7 +5,7 @@
 @section('page-subtitle', 'Saldos pendientes de productos y membresías')
 
 @section('content')
-<div x-data="{ modal: false, venta: {} }" class="w-full space-y-5">
+<div x-data="{ modal: {{ $errors->any() ? 'true' : 'false' }}, venta: {} }" class="w-full space-y-5">
     <div class="flex flex-wrap justify-end gap-2">
         <a href="{{ route('cobranza.vencidas') }}" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"><i class="fas fa-triangle-exclamation mr-2"></i>Cuotas vencidas</a>
         <a href="{{ route('cobranza.historial') }}" class="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900"><i class="fas fa-clock-rotate-left mr-2"></i>Historial de abonos</a>
@@ -79,7 +79,7 @@
         @if($ventas->hasPages())<div class="px-4 py-3 border-t">{{ $ventas->links() }}</div>@endif
     </div>
 
-    <x-modal-form show="modal" title="Registrar abono" subtitle="El abono actualizará el saldo y las cuotas pendientes" size="md" headerColor="green">
+    <x-modal-form show="modal" title="Registrar abono" subtitle="El abono actualizará el saldo y las cuotas pendientes" size="md" headerColor="pink">
         <form :action="`{{ url('/cobranza/ventas') }}/${venta.id}/abonos`" method="POST" class="space-y-4">
             @csrf
             <div class="p-3 bg-gray-50 rounded-lg text-sm"><b x-text="venta.alumno"></b><br>Saldo: S/ <span x-text="Number(venta.saldo || 0).toFixed(2)"></span></div>
@@ -88,7 +88,7 @@
             <input name="fecha_abono" type="date" value="{{ today()->format('Y-m-d') }}" max="{{ today()->format('Y-m-d') }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
             <input name="num_comprobante" maxlength="50" placeholder="Comprobante (opcional)" class="w-full px-4 py-2 border border-gray-300 rounded-lg">
             <textarea name="observacion" maxlength="500" rows="2" placeholder="Observación (opcional)" class="w-full px-4 py-2 border border-gray-300 rounded-lg"></textarea>
-            <div class="flex gap-3"><button type="button" @click="modal=false" class="flex-1 px-4 py-2 border rounded-lg">Cancelar</button><button class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg">Guardar abono</button></div>
+            <div class="flex flex-col sm:flex-row gap-3 pt-4"><button type="button" @click="modal=false" class="flex-1 min-h-[44px] px-4 py-2 border rounded-lg">Cancelar</button><button class="flex-1 min-h-[44px] px-4 py-2 bg-green-600 text-white rounded-lg">Guardar abono</button></div>
         </form>
     </x-modal-form>
 </div>

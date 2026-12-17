@@ -18,7 +18,7 @@
     {{-- Accesos rápidos --}}
     <div class="bg-white rounded-lg shadow-sm p-6">
         <h2 class="text-lg font-bold text-gray-900 mb-4">Accesos Rápidos</h2>
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <a href="{{ route('asistencias.index') }}" class="flex flex-col items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
                 <i class="fas fa-calendar-check text-2xl text-green-600 mb-2"></i>
                 <span class="text-sm text-gray-700">Registrar Asistencia</span>

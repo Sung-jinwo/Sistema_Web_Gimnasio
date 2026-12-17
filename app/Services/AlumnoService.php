@@ -52,10 +52,13 @@ class AlumnoService
 
         $membresias = $alumno->membresiasAlumno->map(function ($membresiaAlumno) {
             return [
+                'id' => $membresiaAlumno->id_membresia_alumno,
                 'plan' => $membresiaAlumno->membresia->mem_nombre ?? 'N/A',
                 'inicio' => \Carbon\Carbon::parse($membresiaAlumno->fecha_inicio)->format('d/m/Y'),
                 'vencimiento' => \Carbon\Carbon::parse($membresiaAlumno->fecha_fin)->format('d/m/Y'),
+                'fecha_fin' => $membresiaAlumno->fecha_fin,
                 'estado' => $membresiaAlumno->estado_formato,
+                'estado_raw' => $membresiaAlumno->estado,
                 'monto' => $membresiaAlumno->precio_vendido,
                 'modalidad' => $membresiaAlumno->modalidad,
             ];
@@ -94,7 +97,9 @@ class AlumnoService
 
     public function scopePorSede($query, ?int $sedeId, $usuario)
     {
-        if ($usuario->hasRole('Administrador')) {
+        // Solo los usuarios con rol Local están asociados a una sede.
+        // Redes, Asistencia y Administrador ven todos los registros.
+        if ($usuario->hasRole('Administrador') || ! $usuario->hasRole('Local') || ! $sedeId) {
             return $query;
         }
 

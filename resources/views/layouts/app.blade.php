@@ -9,27 +9,19 @@
         $tituloPestana = trim($__env->yieldContent('page-title')) ?: trim($__env->yieldContent('title'));
     @endphp
     <title>{{ $tituloPestana ? $tituloPestana.' | SIGG' : 'SIGG' }}</title>
-    <link rel="icon" type="image/png" href="{{ asset('icon/icongym.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('icon/icongym.png') }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-
     <style>
         /* Critical: pinta el fondo antes de que cargue el CSS de Vite (evita flash blanco). */
         html { background-color: #f9fafb; }
         body { background-color: #f9fafb; }
         [x-cloak] { display: none !important; }
         @view-transition { navigation: auto; }
-        ::view-transition-old(root) { animation: sigg-fade-out .18s ease both; }
-        ::view-transition-new(root) { animation: sigg-fade-in .25s ease both; }
+        /* Evita que el canvas (blanco) se vea durante el crossfade: cualquier hueco de alpha pinta el fondo de la página. */
+        ::view-transition { background-color: #f9fafb; }
+        /* Sin animaciones personalizadas: el crossfade por defecto mantiene la suma de opacidades = 1 (sin parpadeo blanco). */
         @keyframes sigg-fade-out { to { opacity: 0; } }
         @keyframes sigg-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) {
-            ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+            @view-transition { navigation: none; }
             #sigg-topbar { display: none; }
         }
         #sigg-topbar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 60;
@@ -51,6 +43,12 @@
         /* Skeleton de tabla durante navegación lenta. */
         .sigg-skeleton-row { pointer-events: none; }
         @media (prefers-reduced-motion: reduce) { .sigg-skeleton-row .animate-pulse { animation: none; } }
+        /* Sidebar visible por defecto en desktop (NO depende de Alpine): evita que el nav desaparezca al pintar la nueva página. */
+        .sigg-sidebar { display: flex; }
+        @media (max-width: 1023px) {
+            .sigg-sidebar { display: none; }
+            body.sigg-menu-movil .sigg-sidebar { display: flex; }
+        }
         /* Botones de acción en tablas: pastilla con el color del icono + zoom al hover */
         .btn-accion { display: inline-flex; align-items: center; justify-content: center;
             width: 2rem; height: 2rem; border-radius: 9999px; line-height: 1;
@@ -104,10 +102,45 @@
             main table.responsive-cards .btn-accion { transition: none; }
         }
     </style>
+
+    <link rel="icon" type="image/png" href="{{ asset('icon/icongym.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icon/icongym.png') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
+    {{-- CSS de CDN sin bloquear el primer pintado (media="print" + onload); fallback sin JS en <noscript>. --}}
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    </noscript>
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
-    
+
+    {{-- Prerender de navegaciones internas (Speculation Rules): carga la siguiente vista en segundo plano
+         al interactuar (hover/focus), de modo que el cambio de vista sea prácticamente instantáneo
+         (sin esperar al servidor ni skeleton). Solo Chromium/Edge; en otros navegadores se ignora. --}}
+    <script type="speculationrules">
+    {
+      "prerender": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/*" },
+              { "not": { "href_matches": "/logout*" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+    </script>
 </head>
-<body class="bg-gray-50" x-data="{
+<body class="bg-gray-50" :class="{ 'sigg-menu-movil': mobileMenuOpen }" x-data="{
     sidebarOpen: window.innerWidth >= 1024,
     mobileMenuOpen: false,
     expandedMenus: {},
@@ -139,7 +172,6 @@
 }" x-init="init()">
   
     <x-toast-notifications />
-    <x-page-loader />
     <div id="sigg-topbar" aria-hidden="true"></div>
 
     <div class="flex h-screen bg-gray-50">
@@ -148,19 +180,66 @@
 
             @include('partials.header')
 
-            <div class="flex-1 overflow-auto p-4 lg:p-8 bg-gray-50 sigg-contenido">
-                @include('partials.validation-errors')
-                @yield('content')
+            <div class="flex-1 overflow-auto p-3 sm:p-4 lg:p-8 bg-gray-50 sigg-contenido">
+                {{-- Contenido real: oculto solo mientras navega (Alpine `navegando`). --}}
+                <div x-show="!navegando">
+                    @include('partials.validation-errors')
+                    @yield('content')
+                </div>
+
+                {{-- Skeleton de navegación: sustituye al spinner giratorio mientras carga la siguiente vista.
+                     Se activa con `navegando-iniciar` (respeta data-no-loader y prefers-reduced-motion vía .sigg-skeleton-row). --}}
+                <div x-show="navegando"
+                     x-cloak
+                     @navegando-iniciar.window="navegando = true"
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100"
+                     class="sigg-skeleton-row"
+                     aria-hidden="true">
+                    {{-- Toolbar fantasma: título + CTA --}}
+                    <div class="flex items-center justify-between gap-3 mb-6">
+                        <div class="h-7 sm:h-8 w-48 sm:w-64 bg-gray-200 animate-pulse rounded-lg"></div>
+                        <div class="h-11 w-36 sm:w-44 bg-gray-200 animate-pulse rounded-lg"></div>
+                    </div>
+
+                    {{-- Tarjetas / stats --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                        @for($i = 0; $i < 4; $i++)
+                            <div class="bg-white border border-gray-200 rounded-lg shadow-sm p-4 space-y-3">
+                                <div class="h-3 w-24 bg-gray-200 animate-pulse rounded"></div>
+                                <div class="h-7 w-20 bg-gray-200 animate-pulse rounded"></div>
+                            </div>
+                        @endfor
+                    </div>
+
+                    {{-- Panel de tabla --}}
+                    <div class="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                        <div class="px-4 py-3 border-b border-gray-200">
+                            <div class="h-4 w-40 bg-gray-200 animate-pulse rounded"></div>
+                        </div>
+                        <div class="divide-y divide-gray-100">
+                            @for($i = 0; $i < 6; $i++)
+                                <div class="px-4 py-3 flex items-center gap-3">
+                                    <div class="h-4 flex-1 bg-gray-200 animate-pulse rounded"></div>
+                                    <div class="h-4 w-24 bg-gray-200 animate-pulse rounded hidden sm:block"></div>
+                                    <div class="h-6 w-16 bg-gray-200 animate-pulse rounded-full hidden sm:block"></div>
+                                    <div class="h-8 w-8 bg-gray-200 animate-pulse rounded-lg"></div>
+                                </div>
+                            @endfor
+                        </div>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
     @stack('scripts')
     <script>
-        // Transición de navegación SIGG: barra de progreso inmediata + overlay solo en cargas lentas.
+        // Transición de navegación SIGG: barra de progreso inmediata + skeleton en el área de contenido en cargas lentas.
         (() => {
             const topbar = () => document.getElementById('sigg-topbar');
             let overlayTimer = null;
-            const OVERLAY_DELAY_MS = 400;
+            const OVERLAY_DELAY_MS = 250;
 
             const iniciarTransicion = () => {
                 topbar()?.classList.add('activa');

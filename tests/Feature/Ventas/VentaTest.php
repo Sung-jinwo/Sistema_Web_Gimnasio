@@ -36,9 +36,7 @@ class VentaTest extends TestCase
         $admin->update(['fksede' => $sede->id_sede]);
         $this->abrirCajaPara($admin, $sede->id_sede);
         $alumno = Alumno::factory()->create(['fksede' => $sede->id_sede]);
-        $producto = Producto::factory()->create([
-            'fksede' => $sede->id_sede,
-            'prod_cantidad' => 10,
+        $producto = Producto::factory()->enSede($sede->id_sede, 10)->create([
             'prod_precio' => 50.00,
         ]);
 
@@ -70,9 +68,7 @@ class VentaTest extends TestCase
         $admin->update(['fksede' => $sede->id_sede]);
         $this->abrirCajaPara($admin, $sede->id_sede);
         $alumno = Alumno::factory()->create(['fksede' => $sede->id_sede]);
-        $producto = Producto::factory()->create([
-            'fksede' => $sede->id_sede,
-            'prod_cantidad' => 10,
+        $producto = Producto::factory()->enSede($sede->id_sede, 10)->create([
             'prod_precio' => 50.00,
         ]);
 
@@ -88,9 +84,11 @@ class VentaTest extends TestCase
 
         $this->actingAs($admin)->post('/ventas', $data);
 
-        $this->assertDatabaseHas('productos', [
-            'id_productos' => $producto->id_productos,
-            'prod_cantidad' => 7,
+        // El stock vive en el pivot por sede.
+        $this->assertDatabaseHas('producto_sede', [
+            'fkproducto' => $producto->id_productos,
+            'fksede' => $sede->id_sede,
+            'stock' => 7,
         ]);
     }
 
@@ -103,9 +101,7 @@ class VentaTest extends TestCase
         $admin->update(['fksede' => $sede->id_sede]);
         $this->abrirCajaPara($admin, $sede->id_sede);
         $alumno = Alumno::factory()->create(['fksede' => $sede->id_sede]);
-        $producto = Producto::factory()->create([
-            'fksede' => $sede->id_sede,
-            'prod_cantidad' => 5,
+        $producto = Producto::factory()->enSede($sede->id_sede, 5)->create([
             'prod_precio' => 50.00,
         ]);
 
@@ -122,9 +118,10 @@ class VentaTest extends TestCase
         $response = $this->actingAs($admin)->post('/ventas', $data);
 
         $response->assertSessionHasErrors();
-        $this->assertDatabaseHas('productos', [
-            'id_productos' => $producto->id_productos,
-            'prod_cantidad' => 5,
+        $this->assertDatabaseHas('producto_sede', [
+            'fkproducto' => $producto->id_productos,
+            'fksede' => $sede->id_sede,
+            'stock' => 5,
         ]);
     }
 
@@ -136,9 +133,7 @@ class VentaTest extends TestCase
         $sede = Sede::factory()->create();
         $admin->update(['fksede' => $sede->id_sede]);
         $this->abrirCajaPara($admin, $sede->id_sede);
-        $producto = Producto::factory()->create([
-            'fksede' => $sede->id_sede,
-            'prod_cantidad' => 10,
+        $producto = Producto::factory()->enSede($sede->id_sede, 10)->create([
             'prod_precio' => 10.00,
         ]);
 
@@ -167,9 +162,7 @@ class VentaTest extends TestCase
         $admin->update(['fksede' => $sede->id_sede]);
         $this->abrirCajaPara($admin, $sede->id_sede);
         $alumno = Alumno::factory()->create(['fksede' => $sede->id_sede]);
-        $producto = Producto::factory()->create([
-            'fksede' => $sede->id_sede,
-            'prod_cantidad' => 10,
+        $producto = Producto::factory()->enSede($sede->id_sede, 10)->create([
             'prod_precio' => 100.00,
         ]);
 
@@ -262,8 +255,8 @@ class VentaTest extends TestCase
         $admin->assignRole('Administrador');
         $alumno = Alumno::factory()->create(['fksede' => $admin->fksede]);
         $this->abrirCajaPara($admin);
-        $a = Producto::factory()->create(['fksede' => $admin->fksede, 'prod_cantidad' => 10, 'prod_precio' => 20]);
-        $b = Producto::factory()->create(['fksede' => $admin->fksede, 'prod_cantidad' => 5, 'prod_precio' => 15]);
+        $a = Producto::factory()->enSede($admin->fksede, 10)->create(['prod_precio' => 20]);
+        $b = Producto::factory()->enSede($admin->fksede, 5)->create(['prod_precio' => 15]);
 
         $this->actingAs($admin)->post('/ventas', [
             'tipo_venta' => 'producto', 'fkalum' => $alumno->id_alumno, 'fkmetodo' => 1, 'estado_venta' => 'completado',
@@ -272,12 +265,12 @@ class VentaTest extends TestCase
 
         $venta = Venta::latest('id_venta')->first();
         $this->assertEquals(55, $venta->venta_total);
-        $this->assertEquals(8, $a->fresh()->prod_cantidad);
-        $this->assertEquals(4, $b->fresh()->prod_cantidad);
+        $this->assertEquals(8, $a->fresh()->stockEn($admin->fksede));
+        $this->assertEquals(4, $b->fresh()->stockEn($admin->fksede));
 
         $this->post(route('ventas.anular', $venta), ['motivo_anulacion' => 'Registro duplicado'])->assertRedirect('/ventas');
         $this->assertEquals('anulado', $venta->fresh()->estado_venta);
-        $this->assertEquals(10, $a->fresh()->prod_cantidad);
+        $this->assertEquals(10, $a->fresh()->stockEn($admin->fksede));
         $this->assertDatabaseHas('audit_logs', ['modelo_id' => $venta->id_venta, 'modulo' => 'ventas']);
     }
 }

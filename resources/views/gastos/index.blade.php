@@ -15,7 +15,6 @@
     @endif
 
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-        <h1 class="text-2xl font-bold text-gray-900">Gastos</h1>
         @can('create', App\Models\Gasto::class)
         <button type="button" @click="showRegistrarModal = true; $nextTick(()=>{const f=document.getElementById('gastoForm');f.reset();f.action='{{ route('gastos.store') }}';f.querySelector('[name=_method]')?.remove()})" @disabled(!$cajaPropiaAbierta) class="inline-flex items-center px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition disabled:opacity-50 disabled:cursor-not-allowed" title="{{ $cajaPropiaAbierta ? 'Registrar gasto' : 'Primero debes abrir tu caja' }}">
             <i class="fas fa-plus mr-2"></i> Registrar Gasto
@@ -24,7 +23,7 @@
     </div>
 
     <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
-        <form method="GET" action="{{ route('gastos.index') }}" class="flex flex-col sm:flex-row gap-3">
+        <form method="GET" action="{{ route('gastos.index') }}" class="flex flex-col sm:flex-row gap-3 pt-4">
             <select name="estado" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <option value="">Todos los estados</option>
                 <option value="pendiente" {{ request('estado') === 'pendiente' ? 'selected' : '' }}>Pendiente</option>
@@ -116,7 +115,7 @@
 
     {{-- El form #gastoForm se comparte entre crear y editar: se renderiza si puede crear O es Admin/Local (puede editar). --}}
     @if(auth()->user()->can('create', App\Models\Gasto::class) || auth()->user()->hasRole(['Administrador', 'Local']))
-    <x-modal-form show="showRegistrarModal" title="Registrar Gasto" subtitle="Complete los datos del gasto" icon='<i class="fas fa-receipt text-white"></i>' size="md" headerColor="red">
+    <x-modal-form show="showRegistrarModal" title="Registrar Gasto" subtitle="Complete los datos del gasto" icon='<i class="fas fa-receipt text-white"></i>' size="md" headerColor="pink">
         <form id="gastoForm" method="POST" action="{{ route('gastos.store') }}" class="space-y-4">
             @csrf
             <input type="hidden" name="_formulario" value="gasto">
@@ -155,11 +154,11 @@
                 <textarea id="gas_observacion" name="gas_observacion" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">{{ old('gas_observacion') }}</textarea>
             </div>
 
-            <div class="flex gap-3 pt-4">
-                <button type="button" @click="showRegistrarModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showRegistrarModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
                     Cancelar
                 </button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
                     Registrar
                 </button>
             </div>
@@ -168,7 +167,7 @@
     @endif
 
     @can('aprobar', new App\Models\Gasto)
-    <x-modal-form show="showRechazarModal" title="Rechazar Gasto" subtitle="Ingrese el motivo del rechazo" icon='<i class="fas fa-times-circle text-white"></i>' size="md" headerColor="red">
+    <x-modal-form show="showRechazarModal" title="Rechazar Gasto" subtitle="Ingrese el motivo del rechazo" icon='<i class="fas fa-times-circle text-white"></i>' size="md" headerColor="pink">
         <form :action="`/gastos/${gastoIdRechazar}/rechazar`" method="POST" class="space-y-4">
             @csrf
             <div>
@@ -176,11 +175,11 @@
                 <textarea id="motivo_rechazo" name="motivo_rechazo" required maxlength="500" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent" placeholder="Ingrese el motivo por el cual se rechaza este gasto..."></textarea>
             </div>
 
-            <div class="flex gap-3 pt-4">
-                <button type="button" @click="showRechazarModal = false" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+            <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                <button type="button" @click="showRechazarModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
                     Cancelar
                 </button>
-                <button type="submit" class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
                     Rechazar
                 </button>
             </div>

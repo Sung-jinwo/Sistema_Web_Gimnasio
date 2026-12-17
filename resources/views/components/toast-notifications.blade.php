@@ -3,7 +3,7 @@
 <div 
     x-data="toastManager()"
     @notify.window="add($event.detail)"
-    class="fixed top-4 right-4 z-50 space-y-3"
+    class="fixed inset-x-3 top-3 sm:left-auto sm:right-4 sm:top-4 z-50 space-y-3"
     style="pointer-events: none;">
     
     <template x-for="toast in toasts" :key="toast.id">
@@ -22,7 +22,7 @@
                 'bg-blue-50 border-blue-200 text-blue-800': toast.type === 'info',
                 'bg-gray-50 border-gray-200 text-gray-800': toast.type === 'loading'
             }"
-            class="flex items-center gap-3 min-w-[300px] max-w-md p-4 rounded-lg shadow-lg border-2"
+            class="flex w-full items-center gap-3 p-3 sm:min-w-[300px] sm:max-w-md sm:p-4 rounded-lg shadow-lg border border-current/15"
             style="pointer-events: auto;">
             
             <!-- Icon -->
@@ -55,12 +55,13 @@
             </div>
             
             <!-- Message -->
-            <p class="flex-1 text-sm font-medium" x-text="toast.message"></p>
+            <p class="min-w-0 flex-1 break-words text-sm font-medium" x-text="toast.message"></p>
             
             <!-- Close Button -->
             <button 
                 @click="remove(toast.id)"
-                class="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors">
+                aria-label="Cerrar notificación"
+                class="flex-shrink-0 inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-black/5 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                 </svg>
