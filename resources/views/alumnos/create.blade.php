@@ -48,6 +48,7 @@
                         type="text"
                         name="alum_nombre"
                         required
+                        maxlength="100"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
                         placeholder="Nombre del alumno">
                 </div>
@@ -61,6 +62,7 @@
                         type="text"
                         name="alum_apellido"
                         required
+                        maxlength="100"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
                         placeholder="Apellido del alumno">
                 </div>
@@ -90,6 +92,7 @@
                         type="date"
                         name="fecha_nac"
                         required
+                        max="{{ now()->toDateString() }}"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
 
@@ -128,6 +131,7 @@
                     </label>
                     <select 
                         name="alum_documento" 
+                        required
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                         <option value="">Seleccione</option>
                         <option value="DNI">DNI</option>
@@ -145,6 +149,8 @@
                         type="text"
                         name="alum_numDoc"
                         required
+                        maxlength="20"
+                        inputmode="numeric"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
                         placeholder="Ej: 12345678">
                 </div>
@@ -171,6 +177,8 @@
                         type="tel"
                         name="alum_telefo"
                         required
+                        maxlength="20"
+                        inputmode="tel"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
                         placeholder="987654321">
                 </div>
@@ -182,6 +190,7 @@
                     <input
                         type="email"
                         name="alum_correro"
+                        maxlength="100"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
                         placeholder="correo@ejemplo.com">
                 </div>
@@ -193,6 +202,7 @@
                     <input
                         type="text"
                         name="alum_direccion"
+                        maxlength="200"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
                         placeholder="Dirección completa">
                 </div>

@@ -24,7 +24,7 @@ class UsuarioRequest extends FormRequest
 
         $rules = [
             'name' => 'required|string|max:100',
-            'email' => 'required|email|unique:users,email'.($id ? ','.$id : ''),
+            'email' => 'required|email|max:255|unique:users,email'.($id ? ','.$id : ''),
             'password' => 'required|min:6',
             'role' => 'required|string|exists:roles,name',
             'telefono' => 'nullable|string|max:20',

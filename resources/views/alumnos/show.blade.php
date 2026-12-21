@@ -21,21 +21,19 @@
 @endpush
 
 @section('content')
-<div x-data="{ activeTab: 'info', showEditModal: {{ request()->boolean('editar') || $errors->any() ? 'true' : 'false' }}, showTransferModal: false, transferMembresiaId: null, transferAlumnoDestino: '', transferSearch: '', alumnosTransferencia: @js(($alumnosTransferencia ?? collect())->values()), showPreviewModal: false, previewUrl: '', previewLoading: false, modalCongelar: false, urlCongelar: '', modalAjustar: false, urlAjustar: '', selectedAlumno: @js($alumno->toArray()), editUrl: @js(route('alumnos.update', $alumno->id_alumno)), openEditModal(){ this.selectedAlumno = @js($alumno->toArray()); this.showEditModal = true; }, closeEditModal(){ this.showEditModal = false; }, openTransferModal(id){ this.transferMembresiaId = id; this.transferAlumnoDestino = ''; this.transferSearch = ''; this.showTransferModal = true; }, openPreview(url){ this.previewLoading = true; this.previewUrl = ''; this.showPreviewModal = true; this.$nextTick(() => { this.previewUrl = url; }); }, closePreview(){ this.showPreviewModal = false; this.previewUrl = ''; this.previewLoading = false; } }" class="container mx-auto px-4 py-6">
-    <div class="mb-6">
-        <a href="{{ route('alumnos.index') }}" class="inline-flex items-center text-pink-600 hover:text-pink-700">
-            <i class="fas fa-arrow-left mr-2"></i> Volver al listado
-        </a>
+<div x-data="{ activeTab: 'info', accionesAbiertas: false, showEditModal: {{ request()->boolean('editar') || $errors->any() ? 'true' : 'false' }}, showTransferModal: false, transferMembresiaId: null, transferAlumnoDestino: '', transferSearch: '', alumnosTransferencia: @js(($alumnosTransferencia ?? collect())->values()), showPreviewModal: false, previewUrl: '', previewLoading: false, modalCongelar: false, urlCongelar: '', modalAjustar: false, urlAjustar: '', selectedAlumno: @js($alumno->toArray()), editUrl: @js(route('alumnos.update', $alumno->id_alumno)), openEditModal(){ this.selectedAlumno = @js($alumno->toArray()); this.showEditModal = true; }, closeEditModal(){ this.showEditModal = false; }, openTransferModal(id){ this.transferMembresiaId = id; this.transferAlumnoDestino = ''; this.transferSearch = ''; this.showTransferModal = true; }, openPreview(url){ this.previewLoading = true; this.previewUrl = ''; this.showPreviewModal = true; this.$nextTick(() => { this.previewUrl = url; }); }, closePreview(){ this.showPreviewModal = false; this.previewUrl = ''; this.previewLoading = false; } }" class="container mx-auto px-0 py-2 sm:px-4 sm:py-6">
+    <div class="mb-3 sm:mb-6">
+        <x-back-link :href="route('alumnos.index')">Volver al listado</x-back-link>
     </div>
 
     <div class="bg-white rounded-lg shadow-sm overflow-hidden mb-6">
-        <div class="bg-gradient-to-r from-pink-600 to-pink-700 px-6 py-4">
+        <div class="bg-gradient-to-r from-pink-600 to-pink-700 px-4 py-4 sm:px-6">
             <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                <div class="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
-                    <img src="{{ asset('icon/icongym.png') }}" alt="Logo" class="w-12 h-12 rounded-full object-cover bg-white">
+                <div class="w-12 h-12 sm:w-16 sm:h-16 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+                    <img src="{{ asset('icon/icongym.png') }}" alt="Logo" class="w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover bg-white">
                 </div>
                 <div class="flex-1">
-                    <h1 class="text-2xl font-bold text-white">{{ $alumno->nombreCompleto }}</h1>
+                    <h1 class="text-xl sm:text-2xl font-bold text-white">{{ $alumno->nombreCompleto }}</h1>
                     <div class="flex flex-wrap gap-2 mt-2">
                         <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-white/20 text-white rounded">
                             <i class="fas fa-id-card mr-1"></i> {{ $alumno->alum_numDoc }}
@@ -58,8 +56,22 @@
             </div>
         </div>
 
-        <div class="border-t border-white/20 px-6 py-3">
-            <div class="flex flex-wrap gap-2">
+        <div class="border-t border-gray-100 px-4 py-3 sm:px-6">
+            @php($telefono = preg_replace('/[^0-9]/', '', $alumno->alum_telefo ?? ''))
+            <button type="button" @click="accionesAbiertas = !accionesAbiertas" class="flex min-h-[44px] w-full items-center justify-between rounded-lg bg-gray-50 px-3 text-sm font-semibold text-gray-700 sm:hidden" :aria-expanded="accionesAbiertas.toString()">
+                <span><i class="fas fa-file-lines mr-2 text-pink-600"></i>Documentos y envíos</span>
+                <i class="fas fa-chevron-down transition-transform" :class="accionesAbiertas && 'rotate-180'"></i>
+            </button>
+            <div x-cloak x-show="accionesAbiertas" class="mt-2 flex flex-col gap-2 sm:hidden">
+                <button type="button" @click="openPreview('{{ route('alumnos.boleta', [$alumno->id_alumno, 'preview' => 1]) }}')" class="min-h-[44px] px-4 py-2 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium text-left"><i class="fas fa-eye mr-2"></i>Visualizar boleta</button>
+                <a href="{{ route('alumnos.boleta', $alumno->id_alumno) }}" download class="flex min-h-[44px] items-center px-4 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium"><i class="fas fa-download mr-2"></i>Descargar boleta</a>
+                <button type="button" @click="openPreview('{{ route('alumnos.contrato', [$alumno->id_alumno, 'preview' => 1]) }}')" class="min-h-[44px] px-4 py-2 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium text-left"><i class="fas fa-eye mr-2"></i>Visualizar contrato</button>
+                <a href="{{ route('alumnos.contrato', $alumno->id_alumno) }}" download class="flex min-h-[44px] items-center px-4 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium"><i class="fas fa-download mr-2"></i>Descargar contrato</a>
+                @if($telefono)
+                    <a href="https://wa.me/{{ str_starts_with($telefono, '51') ? $telefono : '51'.$telefono }}?text={{ urlencode('Hola '.$alumno->alum_nombre.', te enviamos tu boleta y contrato de inscripción. Puedes visualizarlos en el sistema.') }}" target="_blank" rel="noopener noreferrer" class="flex min-h-[44px] items-center px-4 py-2 bg-green-500 text-white rounded-lg text-sm font-medium"><i class="fab fa-whatsapp mr-2"></i>Enviar por WhatsApp</a>
+                @endif
+            </div>
+            <div class="hidden flex-wrap gap-2 sm:flex">
                 <button type="button" @click="openPreview('{{ route('alumnos.boleta', [$alumno->id_alumno, 'preview' => 1]) }}')" class="px-4 py-2 bg-white text-blue-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
                     <i class="fas fa-eye mr-1"></i> Visualizar boleta
                 </button>
@@ -72,7 +84,6 @@
                 <a href="{{ route('alumnos.contrato', $alumno->id_alumno) }}" download class="px-4 py-2 bg-white text-green-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
                     <i class="fas fa-download mr-1"></i> Descargar contrato
                 </a>
-                @php($telefono = preg_replace('/[^0-9]/', '', $alumno->alum_telefo ?? ''))
                 @if($telefono)
                     <a href="https://wa.me/{{ str_starts_with($telefono, '51') ? $telefono : '51'.$telefono }}?text={{ urlencode('Hola '.$alumno->alum_nombre.', te enviamos tu boleta y contrato de inscripción. Puedes visualizarlos en el sistema.') }}" target="_blank" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition text-sm font-medium">
                         <i class="fab fa-whatsapp mr-1"></i> Enviar por WhatsApp
@@ -115,9 +126,9 @@
         </div>
     </div>
 
-    <div x-show="activeTab === 'info'" class="bg-white rounded-lg shadow-sm p-6">
+    <div x-show="activeTab === 'info'" class="bg-white rounded-lg shadow-sm p-4 sm:p-6">
         <h2 class="text-lg font-bold text-gray-900 mb-4">Información Personal</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2">
             <div>
                 <p class="text-sm text-gray-500">Nombre completo</p>
                 <p class="font-medium text-gray-900">{{ $alumno->nombreCompleto }}</p>

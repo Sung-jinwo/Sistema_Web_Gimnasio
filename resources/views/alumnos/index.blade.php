@@ -4,7 +4,7 @@
 @section('page-title','Alumnos')
 @section('page-subtitle','Registro y ficha integral de alumnos')
 @section('content')
-<div id="alumnosRoot" x-data="{ showCreateModal: {{ $errors->any() ? 'true' : 'false' }}, showEditModal: false, showReporteModal: false, selectedAlumno: null, editUrl: '', closeEditModal(){ this.showEditModal=false; this.selectedAlumno=null } }" class="w-full space-y-5">
+<div id="alumnosRoot" x-data="{ showCreateModal: {{ $errors->any() ? 'true' : 'false' }}, showEditModal: false, showReporteModal: false, selectedAlumno: {}, editUrl: '', closeEditModal(){ this.showEditModal=false; this.selectedAlumno={} } }" class="w-full space-y-5">
     <div class="flex flex-col sm:flex-row justify-end items-start sm:items-center gap-4">
         @can('reportar', App\Models\Alumno::class)
         <button type="button" @click="showReporteModal = true" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">

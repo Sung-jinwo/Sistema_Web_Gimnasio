@@ -35,7 +35,17 @@
             100% { width: 0; margin-left: 100%; }
         }
         .sigg-contenido { animation: sigg-fade-in .22s ease both; }
-        @media (prefers-reduced-motion: reduce) { .sigg-contenido { animation: none; } }
+        .sigg-back-link { transition: color .18s ease, background-color .18s ease, transform .18s ease; }
+        .sigg-back-link > i { transition: transform .18s ease; }
+        .sigg-back-link:hover > i, .sigg-back-link:focus-visible > i { transform: translateX(-.2rem); }
+        .sigg-back-link:active { transform: scale(.97); }
+        form.sigg-validado :is(input, select, textarea):invalid { border-color: #dc2626; box-shadow: 0 0 0 1px #dc2626; }
+        form.sigg-validado :is(input, select, textarea):invalid:focus { box-shadow: 0 0 0 3px rgb(244 63 94 / .18); }
+        @media (prefers-reduced-motion: reduce) {
+            .sigg-contenido { animation: none; }
+            .sigg-back-link, .sigg-back-link > i { transition: none; }
+            .sigg-back-link:hover > i, .sigg-back-link:focus-visible > i { transform: none; }
+        }
         /* Fila recién creada/actualizada vía AJAX: resaltado temporal. */
         @keyframes sigg-row-highlight { 0% { background-color: #fce7f3; } 100% { background-color: transparent; } }
         tr.sigg-row-flash { animation: sigg-row-highlight 2.2s ease both; }
@@ -57,6 +67,7 @@
             transform: scale(1.2); }
         .btn-accion:active { transform: scale(1.05); }
         .btn-accion:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+        .btn-accion::after { content: none; }
         @media (prefers-reduced-motion: reduce) { .btn-accion, .btn-accion:hover { transform: none; } }
         main table.responsive-cards > tbody > tr.sigg-ver-mas-row { display: none; }
         @media (max-width: 767px) {
@@ -73,10 +84,12 @@
             /* Tarjeta compacta: lo secundario se revela con "Ver más". */
             main table[data-card="compacta"].responsive-cards > tbody > tr > td[data-card-rol="secundario"] { display: none !important; }
             main table[data-card="compacta"].responsive-cards > tbody > tr.sigg-expandida > td[data-card-rol="secundario"] { display: flex !important; }
-            /* Fila de acciones: botones centrados sin etiqueta y en tamaño táctil. */
-            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] { justify-content: center; }
-            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"]::before { display: none; }
-            main table.responsive-cards .btn-accion { width: 2.75rem; height: 2.75rem; font-size: 1.05rem; }
+            /* Fila de acciones: controles táctiles con texto visible para evitar iconos ambiguos. */
+            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] { flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left !important; }
+            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"]::before { display: block; width: 100%; max-width: none; }
+            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] > :is(div, form) { display: flex; flex-wrap: wrap; justify-content: flex-start !important; gap: .5rem; width: 100%; }
+            main table.responsive-cards .btn-accion { width: auto; min-width: 2.75rem; height: 2.75rem; padding: .625rem .75rem; gap: .5rem; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .5rem; background-color: color-mix(in srgb, currentColor 7%, white); font-size: .95rem; font-weight: 600; }
+            main table.responsive-cards .btn-accion::after { content: attr(title); font-size: .8125rem; line-height: 1.1; }
             main table.responsive-cards > tbody > tr > td .btn-accion:hover { transform: none; }
             /* Botón "Ver más / Ver menos" como pie de la tarjeta. */
             main table.responsive-cards > tbody > tr.sigg-con-toggle { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -89,15 +102,14 @@
             main table.responsive-cards input, main table.responsive-cards select, main table.responsive-cards textarea { max-width: 100%; min-width: 0; }
             /* Tablas anidadas: scroll horizontal interno, no tarjeta-dentro-de-tarjeta. */
             main table.responsive-cards > tbody > tr > td > table { display: block; overflow-x: auto; min-width: 0; flex: 1 1 auto; }
-            /* Modales en móvil: sheet adaptable anclada abajo, sin márgenes fantasma. */
-            div:has(> .sigg-modal-panel) { padding: 0 !important; align-items: flex-end !important; }
-            .sigg-modal-panel { width: 100% !important; max-width: none !important; height: auto !important; max-height: 92dvh !important; border-radius: 1rem 1rem 0 0 !important; margin: 0 !important; }
-            .sigg-modal-panel::before { content: ""; display: block; width: 2.5rem; height: .25rem; border-radius: 9999px; background: #e5e7eb; margin: .5rem auto 0; flex-shrink: 0; }
+            /* Modales en móvil: centrados, con margen seguro y scroll interno. */
+            .sigg-modal-overlay { align-items: center !important; justify-content: center !important; padding: .75rem !important; }
+            .sigg-modal-panel { width: 100% !important; max-width: none !important; height: auto !important; max-height: calc(100dvh - 1.5rem) !important; border-radius: .75rem !important; margin: 0 !important; }
         }
         /* Bloqueo de scroll de fondo con modal abierto (desktop y móvil). */
         html.sigg-bloqueado, html.sigg-bloqueado body { overflow: hidden; }
         html.sigg-bloqueado .sigg-contenido, html.sigg-bloqueado aside nav { overflow: hidden; }
-        .sigg-modal-overlay { overscroll-behavior: contain; }
+        .sigg-modal-overlay { z-index: 100; overscroll-behavior: contain; padding-top: max(.75rem, env(safe-area-inset-top)); padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
         @media (prefers-reduced-motion: reduce) {
             main table.responsive-cards .btn-accion { transition: none; }
         }
@@ -315,7 +327,15 @@
                     if (p.rol === 'acciones') {
                         td.style.justifyContent = 'center';
                         td.style.textAlign = 'center';
+                        prepararBotones(td);
                     }
+                });
+            }
+
+            function prepararBotones(celda) {
+                celda.querySelectorAll('.btn-accion').forEach(boton => {
+                    const etiqueta = boton.getAttribute('aria-label') || boton.getAttribute('title');
+                    if (etiqueta && !boton.getAttribute('aria-label')) boton.setAttribute('aria-label', etiqueta);
                 });
             }
 
@@ -378,6 +398,7 @@
                         if (p.rol === 'acciones') {
                             td.style.justifyContent = 'center';
                             td.style.textAlign = 'center';
+                            prepararBotones(td);
                         }
                     });
                     if (tabla.dataset.card === 'compacta' && necesitaToggle(tr, plan)) {
@@ -407,6 +428,52 @@
             }
 
             window.siggEtiquetas = siggEtiquetas;
+        })();
+    </script>
+    <script>
+        // Cada vista comienza arriba aunque el contenedor interno conservara el scroll anterior.
+        (() => {
+            const reiniciarScroll = () => {
+                const contenido = document.querySelector('.sigg-contenido');
+                if (contenido) contenido.scrollTop = 0;
+            };
+
+            document.addEventListener('DOMContentLoaded', reiniciarScroll);
+            window.addEventListener('pageshow', reiniciarScroll);
+
+            // Validación nativa visible solo después del primer intento de envío.
+            document.addEventListener('submit', (event) => {
+                const form = event.target;
+                if (!(form instanceof HTMLFormElement) || form.noValidate) return;
+                form.classList.add('sigg-validado');
+                form.querySelectorAll(':invalid').forEach((control) => control.setAttribute('aria-invalid', 'true'));
+                const primero = form.querySelector(':invalid');
+                if (primero) {
+                    event.preventDefault();
+                    primero.focus({ preventScroll: true });
+                    primero.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, true);
+
+            // Chrome no emite `submit` cuando la validación de restricciones falla.
+            document.addEventListener('invalid', (event) => {
+                const control = event.target;
+                const form = control.form;
+                if (!form || form.noValidate) return;
+                form.classList.add('sigg-validado');
+                control.setAttribute('aria-invalid', 'true');
+                if (form.querySelector(':invalid') === control) {
+                    requestAnimationFrame(() => control.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+                }
+            }, true);
+
+            document.addEventListener('input', (event) => {
+                const control = event.target;
+                if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+                    control.toggleAttribute('aria-invalid', !control.validity.valid);
+                }
+            });
+            document.addEventListener('change', (event) => event.target.dispatchEvent(new Event('input', { bubbles: true })));
         })();
     </script>
     <script>

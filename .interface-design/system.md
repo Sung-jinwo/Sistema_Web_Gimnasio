@@ -14,8 +14,8 @@ Decisiones de diseño del Sistema Integral de Gestión para Gimnasios (Laravel 1
 
 - **Estrategia de depth: sombras sutiles** (no bordes gruesos ni mixed): tarjetas `shadow-sm`, paneles/modales `shadow-lg`. Bordes = divisores `border-gray-200` a baja intensidad; inputs `border border-gray-300` (más oscuros que su entorno, se "hunden").
 - **Base de espaciado: 4px** (Tailwind). Componentes: `gap-3` (12px) en acciones, `gap-4` (16px) en formularios, `p-4 sm:p-6` dentro de modales, página `p-4 lg:p-8`.
-- **Radio**: `rounded-lg` (8px) para tarjetas, inputs, botones; `rounded-xl/1rem` solo en bottom-sheet móvil (esquina superior).
-- **Breakpoints clave**: `sm:640` (cambios de layout), `lg:1024` (sidebar), y regla `max-width: 767px` en CSS inline del layout → tarjetas y bottom-sheet.
+- **Radio**: `rounded-lg` (8px) para tarjetas, inputs y botones; `rounded-xl` (12px) para paneles modales.
+- **Breakpoints clave**: `sm:640` (cambios de layout), `lg:1024` (sidebar), y regla `max-width: 767px` en CSS inline del layout → tarjetas y modal centrado con margen seguro.
 
 ## Jerarquía y densidad
 
@@ -37,7 +37,7 @@ header:  px-4 sm:px-6 py-3 sm:py-4 · gradient-header · flex-shrink-0
 body:    flex-1 min-h-0 overflow-y-auto p-4 sm:p-6   ← scroll interno OBLIGATORIO
 footer:  px-4 sm:px-6 py-3 sm:py-4 border-t bg-gray-50 flex-shrink-0
 ```
-- **Móvil ≤767px** (CSS del layout): bottom-sheet — overlay `padding:0; align-items:flex-end`, panel `max-height:92dvh; border-radius:1rem 1rem 0 0`, handle `::before` pill 2.5rem×.25rem.
+- **Móvil ≤767px** (CSS del layout): diálogo centrado — overlay `padding:.75rem; align-items:center`, panel `max-height:calc(100dvh - 1.5rem); border-radius:.75rem` y scroll interno. Nunca se ancla debajo del header.
 - **Scroll del fondo bloqueado** con modal abierto (`html.sigg-bloqueado` — via MutationObserver en `siggModales.sincronizar()`).
 
 ### Fila de acciones de modal (patrón OBLIGATORIO)
@@ -52,7 +52,7 @@ footer:  px-4 sm:px-6 py-3 sm:py-4 border-t bg-gray-50 flex-shrink-0
 
 ### Targets táctiles
 - Todo botón de acción de modal y inputs de búsqueda: **`min-h-[44px]`** (WCAG 44×44).
-- Botones-ícono de fila en tablas: `.btn-accion` 2rem visual (aceptable en desktop); en móvil `.sigg-ver-mas-btn` `min-height: 44px`.
+- Botones-ícono de fila en tablas: `.btn-accion` 2rem visual (aceptable en desktop); en móvil pasan a controles de 44px con el texto de `title` visible y `aria-label` equivalente.
 
 ### Tablas → tarjetas (móvil ≤767px)
 - Script `siggEtiquetas()` convierte tablas a `.responsive-cards`; filas = tarjetas blancas `border rounded-lg shadow-sm`, labels vía `data-label`.
@@ -62,6 +62,13 @@ footer:  px-4 sm:px-6 py-3 sm:py-4 border-t bg-gray-50 flex-shrink-0
 ### Formularios en modal
 - Grids **siempre** `grid-cols-1 …` con responsive: `grid grid-cols-1 sm:grid-cols-2` (nunca `grid-cols-2` fijo dentro de modal).
 - Inputs `w-full min-w-0`; textarea `w-full`.
+- Replicar en HTML los límites del `FormRequest` (`required`, `min/max`, `minlength/maxlength`, `type`, `inputmode`) para obtener teclado móvil y respuesta inmediata; el servidor conserva la validación autoritativa.
+- La clase `sigg-validado` se añade tras intentar enviar: solo entonces se resaltan controles `:invalid`, se enfoca el primero y se expone `aria-invalid`.
+
+### Detalles y regreso
+- Las fichas extensas permanecen como páginas enlazables; no convertirlas en modales. En móvil, plegar acciones auxiliares/documentos y dejar identidad, estado y acción principal visibles.
+- Regreso mediante `x-back-link`: target mínimo 44px, focus ring rosa y desplazamiento leve de flecha en hover/focus; respeta `prefers-reduced-motion`.
+- Cada navegación reinicia el scroll de `.sigg-contenido` para que el encabezado y el regreso nunca aparezcan fuera de pantalla.
 
 ### Documentos PDF de alumnos
 - Reproducir cada DOCX de referencia por separado, sin imponer encabezado ni paleta compartidos.
