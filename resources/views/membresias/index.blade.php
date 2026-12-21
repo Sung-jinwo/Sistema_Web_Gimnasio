@@ -114,17 +114,17 @@
             @csrf
             <div>
                 <label for="mem_nombre" class="block text-sm font-medium text-gray-700 mb-1">Nombre <span class="text-red-500">*</span></label>
-                <input type="text" id="mem_nombre" name="mem_nombre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                <input type="text" id="mem_nombre" name="mem_nombre" required maxlength="100" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="mem_precio" class="block text-sm font-medium text-gray-700 mb-1">Precio (S/) <span class="text-red-500">*</span></label>
-                    <input type="number" step="0.01" id="mem_precio" name="mem_precio" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input type="number" min="0" step="0.01" id="mem_precio" name="mem_precio" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
                 <div>
                     <label for="comision" class="block text-sm font-medium text-gray-700 mb-1">Comisión fija (S/)</label>
-                    <input type="number" step="0.01" id="comision" name="comision" value="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input type="number" min="0" step="0.01" id="comision" name="comision" value="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
             </div>
 
@@ -132,7 +132,7 @@
                 <label class="block text-sm font-medium text-gray-700 mb-2">Modalidad <span class="text-red-500">*</span></label>
                 <div class="flex gap-4">
                     <label class="inline-flex items-center">
-                        <input type="radio" name="modalidad" value="por_meses" checked class="form-radio text-pink-600" onchange="toggleModalidad(this.value)">
+                        <input type="radio" name="modalidad" value="por_meses" checked required class="form-radio text-pink-600" onchange="toggleModalidad(this.value)">
                         <span class="ml-2 text-sm text-gray-700">Por meses</span>
                     </label>
                     <label class="inline-flex items-center">
@@ -211,17 +211,17 @@
             @method('PUT')
             <div>
                 <label for="edit_mem_nombre" class="block text-sm font-medium text-gray-700 mb-1">Nombre <span class="text-red-500">*</span></label>
-                <input type="text" id="edit_mem_nombre" name="mem_nombre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                <input type="text" id="edit_mem_nombre" name="mem_nombre" required maxlength="100" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label for="edit_mem_precio" class="block text-sm font-medium text-gray-700 mb-1">Precio (S/) <span class="text-red-500">*</span></label>
-                    <input type="number" step="0.01" id="edit_mem_precio" name="mem_precio" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input type="number" min="0" step="0.01" id="edit_mem_precio" name="mem_precio" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
                 <div>
                     <label for="edit_comision" class="block text-sm font-medium text-gray-700 mb-1">Comisión fija (S/)</label>
-                    <input type="number" step="0.01" id="edit_comision" name="comision" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input type="number" min="0" step="0.01" id="edit_comision" name="comision" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
             </div>
 
@@ -229,7 +229,7 @@
                 <label class="block text-sm font-medium text-gray-700 mb-2">Modalidad <span class="text-red-500">*</span></label>
                 <div class="flex gap-4">
                     <label class="inline-flex items-center">
-                        <input type="radio" name="modalidad" value="por_meses" class="form-radio text-pink-600" onchange="toggleEditModalidad(this.value)">
+                        <input type="radio" name="modalidad" value="por_meses" required class="form-radio text-pink-600" onchange="toggleEditModalidad(this.value)">
                         <span class="ml-2 text-sm text-gray-700">Por meses</span>
                     </label>
                     <label class="inline-flex items-center">

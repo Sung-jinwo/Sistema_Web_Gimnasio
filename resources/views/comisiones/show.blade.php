@@ -6,9 +6,7 @@
 @section('content')
 <div class="container mx-auto px-4 py-6">
     <div class="mb-6">
-        <a href="{{ auth()->user()->hasRole('Administrador') ? route('comisiones.index') : route('comisiones.mis-comisiones') }}" class="inline-flex items-center text-pink-600 hover:text-pink-700">
-            <i class="fas fa-arrow-left mr-2"></i> Volver al listado
-        </a>
+        <x-back-link :href="auth()->user()->hasRole('Administrador') ? route('comisiones.index') : route('comisiones.mis-comisiones')">Volver al listado</x-back-link>
     </div>
 
     <div class="bg-white rounded-lg shadow-sm overflow-hidden mb-6">

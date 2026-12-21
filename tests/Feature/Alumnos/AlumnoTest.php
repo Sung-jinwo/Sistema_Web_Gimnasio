@@ -39,6 +39,18 @@ class AlumnoTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_index_inicializa_el_modal_de_edicion_sin_referencias_alpine_nulas(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Administrador');
+
+        $response = $this->actingAs($admin)->get('/alumnos');
+
+        $response->assertOk()
+            ->assertSee('selectedAlumno: {}', false)
+            ->assertDontSee('selectedAlumno: null', false);
+    }
+
     public function test_local_user_can_only_view_students_from_their_sede(): void
     {
         $sede1 = Sede::factory()->create();

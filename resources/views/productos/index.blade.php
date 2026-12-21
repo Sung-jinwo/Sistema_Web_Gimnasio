@@ -129,18 +129,18 @@
     {{-- El modal se renderiza si puede crear O editar: editar() lo necesita aunque no tenga crear. --}}
     @if(auth()->user()->can('create', App\Models\Producto::class) || auth()->user()->can('productos.editar'))
     <x-modal-form show="modal" title="Producto" subtitle="Complete los datos del inventario" size="2xl">
-        <form :action="url" method="POST" class="space-y-4">
+        <form id="productoForm" :action="url" method="POST" class="space-y-4">
             @csrf
             <input x-show="editando" type="hidden" name="_method" value="PUT">
             
             <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Código</label>
-                    <input x-model="form.prod_codigo" name="prod_codigo" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input x-model="form.prod_codigo" name="prod_codigo" maxlength="20" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Nombre <span class="text-red-500">*</span></label>
-                    <input x-model="form.prod_nombre" name="prod_nombre" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input x-model="form.prod_nombre" name="prod_nombre" required maxlength="100" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Precio <span class="text-red-500">*</span></label>
@@ -157,7 +157,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Marca</label>
-                    <input x-model="form.prod_marca" name="prod_marca" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input x-model="form.prod_marca" name="prod_marca" maxlength="50" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Categoría <span class="text-red-500">*</span></label>

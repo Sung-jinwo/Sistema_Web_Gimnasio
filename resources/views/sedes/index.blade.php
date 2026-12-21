@@ -85,17 +85,17 @@
             <div class="space-y-4">
                 <div>
                     <label for="sede_nombre" class="block text-sm font-medium text-gray-700 mb-1">Nombre <span class="text-red-500">*</span></label>
-                    <input type="text" id="sede_nombre" name="sede_nombre" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input type="text" id="sede_nombre" name="sede_nombre" required maxlength="100" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
 
                 <div>
                     <label for="sede_direccion" class="block text-sm font-medium text-gray-700 mb-1">Dirección</label>
-                    <input type="text" id="sede_direccion" name="sede_direccion" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input type="text" id="sede_direccion" name="sede_direccion" maxlength="200" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
 
                 <div>
                     <label for="sede_horario" class="block text-sm font-medium text-gray-700 mb-1">Horario</label>
-                    <input type="text" id="sede_horario" name="sede_horario" placeholder="Ej: Lun-Sab 6:00-22:00" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <input type="text" id="sede_horario" name="sede_horario" maxlength="100" placeholder="Ej: Lun-Sab 6:00-22:00" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 </div>
 
                 <div class="flex items-center">

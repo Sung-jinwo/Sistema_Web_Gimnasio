@@ -14,7 +14,7 @@ class ProductoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'prod_nombre' => 'required',
+            'prod_nombre' => 'required|string|max:100',
             'prod_codigo' => 'nullable|string|max:20|unique:productos,prod_codigo,'.$this->route('producto').',id_productos',
             'prod_precio' => 'required|numeric|min:0.01',
             'comision' => 'nullable|numeric|min:0',

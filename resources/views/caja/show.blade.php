@@ -6,9 +6,7 @@
 @section('content')
 <div x-data="{ showCierreModal: false }" class="w-full space-y-5">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <a href="{{ route('caja.historial', ['fecha' => $caja->fecha_operativa?->format('Y-m-d'), 'empleado' => auth()->user()->hasRole('Administrador') ? $caja->fkuser : null]) }}" class="inline-flex min-h-[44px] items-center gap-2 self-start rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:ring-offset-2">
-            <i class="fas fa-arrow-left text-pink-600"></i> Volver al historial
-        </a>
+        <x-back-link :href="route('caja.historial', ['fecha' => $caja->fecha_operativa?->format('Y-m-d'), 'empleado' => auth()->user()->hasRole('Administrador') ? $caja->fkuser : null])" class="self-start border border-gray-300 bg-white text-gray-700 shadow-sm">Volver al historial</x-back-link>
         <div class="flex flex-wrap gap-2">
             @can('verPdf', $caja)
                 @if($caja->estado === 'cerrada')
