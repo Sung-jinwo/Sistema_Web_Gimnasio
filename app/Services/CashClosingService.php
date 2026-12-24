@@ -495,7 +495,13 @@ class CashClosingService
             $caja,
             'created_at',
             'fkusers'
-        )->with(['alumno', 'producto', 'user'])->get();
+        )->with([
+            'alumno',
+            'producto',
+            'user',
+            'eventoInscripcion.alumno',
+            'eventoInscripcion.evento',
+        ])->get();
     }
 
     protected function obtenerPagos(Caja $caja)
@@ -505,7 +511,14 @@ class CashClosingService
             $caja,
             'fecha_abono',
             'fkuser'
-        )->with(['venta.alumno', 'venta.membresiaAlumno.membresia', 'metodo', 'user'])->get();
+        )->with([
+            'venta.alumno',
+            'venta.membresiaAlumno.membresia',
+            'venta.eventoInscripcion.alumno',
+            'venta.eventoInscripcion.evento',
+            'metodo',
+            'user',
+        ])->get();
     }
 
     protected function obtenerGastosAprobados(Caja $caja)

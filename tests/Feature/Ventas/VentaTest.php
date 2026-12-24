@@ -268,7 +268,11 @@ class VentaTest extends TestCase
         $this->assertEquals(8, $a->fresh()->stockEn($admin->fksede));
         $this->assertEquals(4, $b->fresh()->stockEn($admin->fksede));
 
-        $this->post(route('ventas.anular', $venta), ['motivo_anulacion' => 'Registro duplicado'])->assertRedirect('/ventas');
+        $this->post(route('ventas.anular', $venta), ['motivo_anulacion' => 'Registro duplicado'])->assertRedirect(route('cancelaciones.index', ['venta' => $venta->id_venta]));
+        $this->assertNotEquals('anulado', $venta->fresh()->estado_venta);
+        $this->post(route('cancelaciones.store'), ['fkventa' => $venta->id_venta, 'motivo' => 'Registro duplicado', 'monto_solicitado' => 55])->assertSessionHasNoErrors();
+        $solicitud = \App\Models\SolicitudCancelacion::firstOrFail();
+        $this->post(route('cancelaciones.revisar', $solicitud), ['decision' => 'aprobar', 'monto_aprobado' => 55, 'observacion_revision' => 'Duplicado confirmado'])->assertSessionHasNoErrors();
         $this->assertEquals('anulado', $venta->fresh()->estado_venta);
         $this->assertEquals(10, $a->fresh()->stockEn($admin->fksede));
         $this->assertDatabaseHas('audit_logs', ['modelo_id' => $venta->id_venta, 'modulo' => 'ventas']);

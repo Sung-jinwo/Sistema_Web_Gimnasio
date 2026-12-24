@@ -87,7 +87,7 @@
                     Cambios Realizados
                 </h2>
                 <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 overflow-x-auto">
-                    <table data-responsive="off" class="min-w-full">
+                    <table class="min-w-full">
                         <thead>
                             <tr>
                                 <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Campo</th>

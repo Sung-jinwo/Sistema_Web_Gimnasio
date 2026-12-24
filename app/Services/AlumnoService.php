@@ -41,6 +41,7 @@ class AlumnoService
     public function obtenerFichaCompleta(int $alumnoId): array
     {
         $alumno = Alumno::with([
+            'apoderado',
             'sede',
             'ventas.abonos.metodo',
             'ventas.membresiaAlumno.membresia',

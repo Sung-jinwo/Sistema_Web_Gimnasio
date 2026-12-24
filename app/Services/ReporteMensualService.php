@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Alumno;
 use App\Models\MembresiaAlumno;
 use App\Models\User;
 use Carbon\Carbon;
@@ -13,6 +14,10 @@ class ReporteMensualService
     public const ALCANCE_TODOS = 'todos';
 
     public const ALCANCE_VENCEN = 'vencen';
+
+    public const ALCANCE_REGISTRADOS = 'registrados';
+
+    public const ALCANCES = ['registrados' => 'Alumnos registrados en el periodo', 'todos' => 'Membresías con vigencia en el periodo', 'vencen' => 'Membresías que vencen en el periodo'];
 
     /**
      * Columnas permitidas (lista cerrada, sin datos financieros).
@@ -39,6 +44,11 @@ class ReporteMensualService
         return self::COLUMNAS;
     }
 
+    public static function columnasPara(string $alcance): array
+    {
+        return $alcance === self::ALCANCE_REGISTRADOS ? array_slice(self::COLUMNAS, 0, 10, true) : self::COLUMNAS;
+    }
+
     /**
      * Años existentes en membresías, garantizando el año actual.
      */
@@ -51,12 +61,14 @@ class ReporteMensualService
         $anioFin = $driver === 'sqlite'
             ? "CAST(strftime('%Y', fecha_fin) AS INTEGER)"
             : 'YEAR(fecha_fin)';
+        $anioRegistro = $driver === 'sqlite' ? "CAST(strftime('%Y', created_at) AS INTEGER)" : 'YEAR(created_at)';
 
         $anios = MembresiaAlumno::selectRaw("DISTINCT {$anioInicio} as anio")
             ->pluck('anio')
             ->merge(
                 MembresiaAlumno::selectRaw("DISTINCT {$anioFin} as anio")->pluck('anio')
             )
+            ->merge(Alumno::selectRaw("DISTINCT {$anioRegistro} as anio")->pluck('anio'))
             ->filter()
             ->map(fn ($a) => (int) $a)
             ->push((int) now()->year)
@@ -65,7 +77,8 @@ class ReporteMensualService
             ->values()
             ->all();
 
-        return $anios === [] ? [(int) now()->year] : $anios;
+        // Incluye los años intermedios de planes que cruzan más de un año.
+        return array_reverse(range(max(2000, min($anios)), min(2100, max($anios))));
     }
 
     /**
@@ -75,12 +88,18 @@ class ReporteMensualService
      */
     public function validar(array $input): array
     {
+        $input['periodo'] ??= 'mes';
+        $modo = $input['periodo'];
+        $alcance = is_string($input['alcance'] ?? null) ? $input['alcance'] : '';
         $validator = Validator::make($input, [
-            'mes' => 'required|integer|min:1|max:12',
-            'anio' => 'required|integer|min:2000|max:2100',
-            'alcance' => 'required|in:'.self::ALCANCE_TODOS.','.self::ALCANCE_VENCEN,
+            'periodo' => 'required|in:mes,anio,rango',
+            'mes' => 'exclude_unless:periodo,mes|required|integer|min:1|max:12',
+            'anio' => 'exclude_if:periodo,rango|required|integer|min:2000|max:2100',
+            'fecha_inicio' => 'exclude_unless:periodo,rango|required|date_format:Y-m-d|after_or_equal:2000-01-01|before_or_equal:2100-12-31',
+            'fecha_fin' => 'exclude_unless:periodo,rango|required|date_format:Y-m-d|after_or_equal:fecha_inicio|before_or_equal:2100-12-31',
+            'alcance' => 'required|in:'.implode(',', array_keys(self::ALCANCES)),
             'columnas' => 'required|array|min:1',
-            'columnas.*' => 'in:'.implode(',', array_keys(self::COLUMNAS)),
+            'columnas.*' => 'required|distinct|in:'.implode(',', array_keys(self::columnasPara($alcance))),
             'sede' => 'nullable|integer|exists:sedes,id_sede',
             'registrador' => 'nullable|integer|exists:users,id',
         ], [
@@ -90,9 +109,23 @@ class ReporteMensualService
             'columnas.required' => 'Debe seleccionar al menos una columna.',
             'columnas.min' => 'Debe seleccionar al menos una columna.',
             'columnas.*.in' => 'Columna no permitida.',
+            'fecha_inicio.required' => 'Selecciona la fecha inicial.',
+            'fecha_fin.required' => 'Selecciona la fecha final.',
+            'fecha_fin.after_or_equal' => 'La fecha final debe ser igual o posterior a la inicial.',
         ]);
 
-        return $validator->validate();
+        $filtros = $validator->validate();
+        if ($modo === 'rango') {
+            $inicio = Carbon::parse($filtros['fecha_inicio']);
+            $fin = Carbon::parse($filtros['fecha_fin']);
+        } else {
+            $inicio = Carbon::create((int) $filtros['anio'], $modo === 'anio' ? 1 : (int) $filtros['mes'], 1)->startOfDay();
+            $fin = $modo === 'anio' ? $inicio->copy()->endOfYear() : $inicio->copy()->endOfMonth();
+        }
+        $filtros['fecha_inicio'] = $inicio->toDateString();
+        $filtros['fecha_fin'] = $fin->toDateString();
+
+        return $filtros;
     }
 
     /**
@@ -101,19 +134,34 @@ class ReporteMensualService
      */
     public function construirQuery(User $user, array $filtros)
     {
-        $mes = (int) $filtros['mes'];
-        $anio = (int) $filtros['anio'];
-        $inicioMes = Carbon::create($anio, $mes, 1)->startOfDay();
-        $finMes = $inicioMes->copy()->endOfMonth()->endOfDay();
+        // Admite también los filtros mensuales de integraciones anteriores.
+        if (! isset($filtros['fecha_inicio'], $filtros['fecha_fin'])) {
+            $filtros = $this->validar($filtros);
+        }
+        if ($filtros['alcance'] === self::ALCANCE_REGISTRADOS) {
+            $query = Alumno::with('sexo')->whereBetween('created_at', [Carbon::parse($filtros['fecha_inicio'])->startOfDay(), Carbon::parse($filtros['fecha_fin'])->endOfDay()]);
+            if ($user->hasRole('Administrador')) {
+                if (! empty($filtros['sede'])) {
+                    $query->where('fksede', $filtros['sede']);
+                }
+                if (! empty($filtros['registrador'])) {
+                    $query->where('fkuser', $filtros['registrador']);
+                }
+            } else {
+                $query->where('fkuser', $user->id);
+            }
+
+            return $query->orderBy('created_at')->orderBy('id_alumno');
+        }
 
         $query = MembresiaAlumno::with(['alumno.sexo', 'membresia']);
 
         if ($filtros['alcance'] === self::ALCANCE_VENCEN) {
-            $query->whereYear('fecha_fin', $anio)->whereMonth('fecha_fin', $mes);
+            $query->whereDate('fecha_fin', '>=', $filtros['fecha_inicio'])->whereDate('fecha_fin', '<=', $filtros['fecha_fin']);
         } else {
             // Vigente al menos un día del periodo (incluye las que cruzan los límites).
-            $query->whereDate('fecha_inicio', '<=', $finMes->toDateString())
-                ->whereDate('fecha_fin', '>=', $inicioMes->toDateString());
+            $query->whereDate('fecha_inicio', '<=', $filtros['fecha_fin'])
+                ->whereDate('fecha_fin', '>=', $filtros['fecha_inicio']);
         }
 
         if ($user->hasRole('Administrador')) {
@@ -134,9 +182,9 @@ class ReporteMensualService
     /**
      * Mapea una membresía a una fila con exactamente las columnas pedidas.
      */
-    public function mapearFila(MembresiaAlumno $membresia, array $columnas): array
+    public function mapearFila(MembresiaAlumno|Alumno $membresia, array $columnas): array
     {
-        $alumno = $membresia->alumno;
+        $alumno = $membresia instanceof Alumno ? $membresia : $membresia->alumno;
         $fila = [];
 
         foreach ($columnas as $columna) {

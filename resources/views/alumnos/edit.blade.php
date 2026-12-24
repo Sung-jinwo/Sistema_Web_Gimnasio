@@ -15,7 +15,7 @@
         </x-slot:icon>
 
         {{-- Contenido del formulario --}}
-        <form id="formEditAlumno" :action="editUrl" method="POST" data-no-loader class="space-y-6">
+        <form id="formEditAlumno" :action="editUrl" method="POST" data-no-loader class="space-y-6" x-data="{ get menor(){ const f = selectedAlumno.fecha_nac; return !!f && String(f).slice(0,10) > @js(today()->subYears(18)->toDateString()); } }">
             @csrf
             @method('PUT')
 
@@ -254,6 +254,7 @@
                 </div>
             </div>
 
+            @include('alumnos.apoderado-campos', ['editar' => true])
         </form>
 
         {{-- Footer con botones --}}

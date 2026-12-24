@@ -92,7 +92,7 @@ class DatabaseSeeder extends Seeder
             ['mem_nombre' => 'Mensual', 'mem_precio' => 150, 'mem_duracion' => 30, 'mem_categoria' => 'Regular', 'mem_tipo' => 'Mensual', 'comision' => 10, 'modalidad' => 'por_meses'],
             ['mem_nombre' => 'Trimestral', 'mem_precio' => 400, 'mem_duracion' => 90, 'mem_categoria' => 'Premium', 'mem_tipo' => 'Trimestral', 'comision' => 12, 'modalidad' => 'por_meses'],
             ['mem_nombre' => 'Semestral', 'mem_precio' => 750, 'mem_duracion' => 180, 'mem_categoria' => 'Premium', 'mem_tipo' => 'Semestral', 'comision' => 15, 'modalidad' => 'por_meses'],
-            ['mem_nombre' => 'Anual', 'mem_precio' => 1400, 'mem_duracion' => 255, 'mem_categoria' => 'VIP', 'mem_tipo' => 'Anual', 'comision' => 20, 'modalidad' => 'por_meses'],
+            ['mem_nombre' => 'Anual', 'mem_precio' => 1400, 'mem_duracion' => 365, 'mem_categoria' => 'VIP', 'mem_tipo' => 'Anual', 'comision' => 20, 'modalidad' => 'por_meses'],
         ];
         foreach ($planes as $plan) {
             Membresia::firstOrCreate(['mem_nombre' => $plan['mem_nombre']], $plan);
@@ -1424,18 +1424,88 @@ class DatabaseSeeder extends Seeder
         foreach ($inscripcionesData as $data) {
             $evento = $eventos[$data['evento']];
             $alumno = $data['alumno'];
-            EventoInscripcion::updateOrCreate(
-                ['fk_evento' => $evento->id_evento, 'fkalum' => $alumno->id_alumno],
-                [
-                    'insc_nombre' => $alumno->alum_nombre.' '.$alumno->alum_apellido,
-                    'insc_telefono' => $alumno->alum_telefo,
-                    'insc_monto' => $evento->event_precio,
-                    'insc_estado_pago' => $data['insc_estado_pago'],
-                    'fkmetodo' => $data['fkmetodo'],
-                    'insc_asistio' => $data['insc_asistio'],
-                    'fkuser' => $evento->fkuser,
-                ]
-            );
+            $monto = (float) $evento->event_precio;
+            $esPendiente = $data['insc_estado_pago'] === 'pendiente' && $monto > 0;
+
+            $inscripcion = EventoInscripcion::firstOrNew([
+                'fk_evento' => $evento->id_evento,
+                'fkalum' => $alumno->id_alumno,
+            ]);
+            $inscripcion->fill([
+                'insc_nombre' => $alumno->alum_nombre.' '.$alumno->alum_apellido,
+                'insc_telefono' => $alumno->alum_telefo,
+                'insc_monto' => $evento->event_precio,
+                'insc_asistio' => $data['insc_asistio'],
+                'fkuser' => $evento->fkuser,
+            ]);
+
+            if (! $inscripcion->exists) {
+                $inscripcion->insc_estado_pago = $monto <= 0 ? 'completo' : $data['insc_estado_pago'];
+                $inscripcion->fkmetodo = $esPendiente || $monto <= 0 ? null : $data['fkmetodo'];
+            }
+            $inscripcion->save();
+
+            if ($monto > 0 && ! $inscripcion->fkventa) {
+                $fechaAcordada = $esPendiente
+                    ? ($evento->event_fecha->greaterThan($hoy->copy()->startOfDay())
+                        ? $evento->event_fecha->toDateString()
+                        : $hoy->toDateString())
+                    : null;
+
+                $ventaEvento = Venta::create([
+                    'fkalum' => $alumno->id_alumno,
+                    'fkusers' => $admin->id,
+                    'fksede' => $evento->fksede ?? $sede->id_sede,
+                    'fkcaja' => $esPendiente ? null : $caja->id_caja,
+                    'fkmetodo' => $esPendiente ? null : $data['fkmetodo'],
+                    'tipo_venta' => 'evento',
+                    'estado_venta' => 'completado',
+                    'estado_pago' => $esPendiente ? 'pendiente' : 'pagado',
+                    'venta_total' => $monto,
+                    'venta_descuento' => 0,
+                    'monto_pagado' => $esPendiente ? 0 : $monto,
+                    'saldo' => $esPendiente ? $monto : 0,
+                    'fecha_acordada' => $fechaAcordada,
+                    'pagada_at' => $esPendiente ? null : now(),
+                    'venta_fecha' => $hoy->toDateString(),
+                    'observacion' => 'Inscripción a evento: '.$evento->event_nombre.' ('.$inscripcion->insc_nombre.')',
+                ]);
+
+                if ($esPendiente) {
+                    Cuota::create([
+                        'fkventa' => $ventaEvento->id_venta,
+                        'numero_cuota' => 1,
+                        'monto' => $monto,
+                        'monto_pagado' => 0,
+                        'saldo' => $monto,
+                        'fecha_acordada' => $fechaAcordada,
+                        'estado' => 'pendiente',
+                    ]);
+                } else {
+                    Abono::create([
+                        'fkventa' => $ventaEvento->id_venta,
+                        'fkmetodo' => $data['fkmetodo'],
+                        'fksede' => $ventaEvento->fksede,
+                        'fkcaja' => $caja->id_caja,
+                        'fkuser' => $admin->id,
+                        'monto' => $monto,
+                        'recargo' => 0,
+                        'fecha_abono' => now(),
+                        'observacion' => 'Cobro inicial de la venta',
+                    ]);
+                }
+
+                $inscripcion->update([
+                    'fkventa' => $ventaEvento->id_venta,
+                    'fkmetodo' => $esPendiente ? null : $data['fkmetodo'],
+                    'insc_estado_pago' => $esPendiente ? 'pendiente' : 'completo',
+                ]);
+            } elseif ($monto <= 0) {
+                $inscripcion->update([
+                    'insc_estado_pago' => 'completo',
+                    'fkmetodo' => null,
+                ]);
+            }
         }
 
         // Genera notificaciones internas (membresías por vencer/vencidas y pagos pendientes/vencidos).

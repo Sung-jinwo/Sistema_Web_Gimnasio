@@ -158,64 +158,6 @@ class Sidebar extends Component
                 'icon' => 'fa-file-lines',
                 'route' => 'reportes',
                 'roles' => ['Administrador'],
-                'submenu' => [
-                    [
-                        'id' => 'reportes-principal',
-                        'label' => 'Todos los Reportes',
-                        'icon' => 'fa-th-large',
-                        'route' => 'reportes.index',
-                        'roles' => ['Administrador'],
-                    ],
-                    [
-                        'id' => 'reportes-ventas',
-                        'label' => 'Ventas',
-                        'icon' => 'fa-shopping-cart',
-                        'route' => 'reportes.ventas',
-                        'roles' => ['Administrador'],
-                    ],
-                    [
-                        'id' => 'reportes-membresias',
-                        'label' => 'Membresías',
-                        'icon' => 'fa-id-card',
-                        'route' => 'reportes.membresias',
-                        'roles' => ['Administrador'],
-                    ],
-                    [
-                        'id' => 'reportes-productos',
-                        'label' => 'Productos',
-                        'icon' => 'fa-box',
-                        'route' => 'reportes.productos',
-                        'roles' => ['Administrador'],
-                    ],
-                    [
-                        'id' => 'reportes-comisiones',
-                        'label' => 'Comisiones',
-                        'icon' => 'fa-percentage',
-                        'route' => 'reportes.comisiones',
-                        'roles' => ['Administrador'],
-                    ],
-                    [
-                        'id' => 'reportes-gastos',
-                        'label' => 'Gastos',
-                        'icon' => 'fa-receipt',
-                        'route' => 'reportes.gastos',
-                        'roles' => ['Administrador'],
-                    ],
-                    [
-                        'id' => 'reportes-caja',
-                        'label' => 'Caja',
-                        'icon' => 'fa-cash-register',
-                        'route' => 'reportes.caja',
-                        'roles' => ['Administrador'],
-                    ],
-                    [
-                        'id' => 'reportes-vencimientos',
-                        'label' => 'Vencimientos',
-                        'icon' => 'fa-calendar-times',
-                        'route' => 'reportes.vencimientos',
-                        'roles' => ['Administrador'],
-                    ],
-                ],
             ],
             [
                 'id' => 'seguimiento',
@@ -252,7 +194,7 @@ class Sidebar extends Component
     {
         foreach ($this->menuItems as $item) {
             foreach ($item['submenu'] ?? [] as $subitem) {
-                if ($subitem['route'] === $this->currentRoute) {
+                if ($this->isSubmenuActive($subitem['route'])) {
                     return [$item['route'] => true];
                 }
             }
@@ -327,5 +269,10 @@ class Sidebar extends Component
     public function isActive(string $route): string
     {
         return request()->routeIs($route.'*') ? 'active' : '';
+    }
+
+    public function isSubmenuActive(string $route): bool
+    {
+        return request()->routeIs($route);
     }
 }

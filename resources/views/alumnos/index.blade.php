@@ -4,11 +4,11 @@
 @section('page-title','Alumnos')
 @section('page-subtitle','Registro y ficha integral de alumnos')
 @section('content')
-<div id="alumnosRoot" x-data="{ showCreateModal: {{ $errors->any() ? 'true' : 'false' }}, showEditModal: false, showReporteModal: false, selectedAlumno: {}, editUrl: '', closeEditModal(){ this.showEditModal=false; this.selectedAlumno={} } }" class="w-full space-y-5">
+<div id="alumnosRoot" x-data="{ showCreateModal: {{ $errors->any() ? 'true' : 'false' }}, showEditModal: false, showReporteModal: {{ request()->boolean('reporte') ? 'true' : 'false' }}, selectedAlumno: {}, editUrl: '', closeEditModal(){ this.showEditModal=false; this.selectedAlumno={} } }" class="w-full space-y-5">
     <div class="flex flex-col sm:flex-row justify-end items-start sm:items-center gap-4">
         @can('reportar', App\Models\Alumno::class)
         <button type="button" @click="showReporteModal = true" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-            <i class="fas fa-file-excel mr-2"></i> Reporte mensual
+            <i class="fas fa-file-excel mr-2"></i> Reporte de alumnos
         </button>
         @endcan
         @can('create', App\Models\Alumno::class)
@@ -115,53 +115,7 @@
     @include('alumnos.edit', ['updateRoute' => route('alumnos.update', ['alumno' => ':id'])])
 
     @can('reportar', App\Models\Alumno::class)
-    <x-modal-form show="showReporteModal" title="Reporte mensual de membresías" subtitle="Seleccione el periodo, el alcance y las columnas" size="lg">
-        <form method="GET" action="{{ route('alumnos.reporte') }}" class="space-y-4">
-            <div class="grid sm:grid-cols-2 gap-3">
-                <div>
-                    <label for="rep_mes" class="block text-sm font-medium text-gray-700 mb-1">Mes <span class="text-red-500">*</span></label>
-                    <select id="rep_mes" name="mes" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                        @for($m = 1; $m <= 12; $m++)
-                            <option value="{{ $m }}" @selected($m == now()->month)>{{ ucfirst(now()->month($m)->locale('es')->monthName) }}</option>
-                        @endfor
-                    </select>
-                </div>
-                <div>
-                    <label for="rep_anio" class="block text-sm font-medium text-gray-700 mb-1">Año <span class="text-red-500">*</span></label>
-                    <select id="rep_anio" name="anio" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                        @foreach($reporteAnios as $anio)
-                            <option value="{{ $anio }}" @selected($anio == now()->year)>{{ $anio }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-
-            <div>
-                <label for="rep_alcance" class="block text-sm font-medium text-gray-700 mb-1">Alcance <span class="text-red-500">*</span></label>
-                <select id="rep_alcance" name="alcance" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                    <option value="todos">Todos los del mes (vigentes al menos un día)</option>
-                    <option value="vencen">Vencen en el mes</option>
-                </select>
-            </div>
-
-            <div>
-                <p class="block text-sm font-medium text-gray-700 mb-2">Columnas a mostrar <span class="text-red-500">*</span></p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto border rounded-lg p-3">
-                    @foreach($reporteColumnas as $clave => $etiqueta)
-                        <label class="flex items-center gap-2 text-sm text-gray-700">
-                            <input type="checkbox" name="columnas[]" value="{{ $clave }}" checked class="w-4 h-4 text-pink-600 border-gray-300 rounded focus:ring-pink-500">
-                            {{ $etiqueta }}
-                        </label>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-3 pt-4">
-                <button type="button" @click="showReporteModal = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cancelar</button>
-                <button type="submit" class="flex-1 min-h-[44px] px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">Ver reporte</button>
-            </div>
-        </form>
-    </x-modal-form>
+    @include('alumnos.reporte-filtros')
     @endcan
 </div>
 
@@ -334,6 +288,7 @@ function editAlumno(id) {
             const sedeNombre = nombreSedeDesde(form);
 
             if (esCrear) {
+                if (data.siguiente_url) { window.location.assign(data.siguiente_url); return; }
                 if (state) {
                     state.showCreateModal = false;
                 }

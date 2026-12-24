@@ -34,6 +34,9 @@ class AttendanceService
 
     public function validarMembresiaVigente(Alumno $alumno): bool
     {
+        if (! app(GuardianService::class)->autorizado($alumno)) {
+            return false;
+        }
         $hoy = Carbon::now()->format('Y-m-d');
 
         $membresiaActiva = MembresiaAlumno::where('fkalumno', $alumno->id_alumno)
@@ -103,6 +106,7 @@ class AttendanceService
         }
 
         return DB::transaction(function () use ($alumno, $sedeId, $tipoIngreso, $usuarioId) {
+            app(GuardianService::class)->exigirAutorizacion($alumno->id_alumno);
             $asistencia = Asistencia::create([
                 'fkalum' => $alumno->id_alumno,
                 'fksede' => $sedeId,
@@ -133,6 +137,10 @@ class AttendanceService
                 'message' => 'El alumno está inactivo',
                 'tipo' => 'error',
             ];
+        }
+
+        if (! app(GuardianService::class)->autorizado($alumno)) {
+            return ['success' => false, 'message' => 'Falta verificar la autorización del apoderado. Consulta con recepción.', 'tipo' => 'error'];
         }
 
         if (! $this->validarMembresiaVigente($alumno)) {

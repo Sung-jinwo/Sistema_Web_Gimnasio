@@ -54,7 +54,7 @@
                 </div>
 
                 <!-- Navigation Menu -->
-                <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+                <nav id="sigg-sidebar-nav" style="overflow-anchor: none" class="flex-1 p-4 space-y-2 overflow-y-auto">
                         @foreach($menuItems as $item)
                             @if($canAccessMenuItem($item))
                                 <div>
@@ -79,7 +79,8 @@
                                             @foreach($item['submenu'] as $subitem)
                                                 @if($canAccessMenuItem($subitem))
                                                     <a href="{{ route($subitem['route']) }}"
-                                                    class="block w-full text-left px-4 py-2 rounded-lg text-sm transition-all {{ request()->routeIs($subitem['route']) ? 'bg-pink-500/20 text-pink-500 font-medium' : 'text-gray-400 hover:text-white hover:bg-gray-800' }}">
+                                                    @if($isSubmenuActive($subitem['route'])) aria-current="page" @endif
+                                                    class="block w-full text-left px-4 py-2 rounded-lg text-sm transition-all {{ $isSubmenuActive($subitem['route']) ? 'bg-pink-500/20 text-pink-500 font-medium' : 'text-gray-400 hover:text-white hover:bg-gray-800' }}">
                                                         <i class="fas {{ $subitem['icon'] }} mr-2"></i>
                                                         {{ $subitem['label'] }}
                                                     </a>
@@ -94,6 +95,7 @@
                                                 : route($item['route'] . '.index');
                                         @endphp
                                         <a href="{{ $href }}"
+                                        @if($isActive($item['route'])) aria-current="page" @endif
                                         class="w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all {{ $isActive($item['route']) ? 'bg-pink-600 text-white' : 'text-gray-300 hover:bg-gray-800' }}">
                                             <i class="fas {{ $item['icon'] }} w-5 flex-shrink-0"></i>
                                             <span x-show="sidebarOpen" class="text-sm font-medium">{{ $item['label'] }}</span>
@@ -116,5 +118,44 @@
                     </form>
                 </div>
             </aside>
+
+    <script>
+        (() => {
+            const sidebar = document.getElementById('sigg-sidebar');
+            const nav = document.getElementById('sigg-sidebar-nav');
+            const clave = 'sigg:nav-scroll:{{ auth()->id() }}';
+            let restaurando = false;
+            let visible = false;
+
+            const guardar = () => {
+                if (restaurando || !nav.clientHeight || document.prerendering) return;
+                try { sessionStorage.setItem(clave, String(nav.scrollTop)); } catch (_) {}
+            };
+            const restaurar = () => {
+                if (!nav.clientHeight || document.prerendering) return;
+                restaurando = true;
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    try {
+                        const posicion = Number(sessionStorage.getItem(clave));
+                        if (Number.isFinite(posicion)) nav.scrollTop = Math.max(0, posicion);
+                    } catch (_) {}
+                    requestAnimationFrame(() => { restaurando = false; });
+                }));
+            };
+
+            nav.addEventListener('scroll', guardar, { passive: true });
+            nav.addEventListener('click', guardar, true);
+            window.addEventListener('pagehide', guardar);
+            window.addEventListener('pageshow', restaurar);
+            document.addEventListener('DOMContentLoaded', restaurar);
+            document.addEventListener('prerenderingchange', restaurar);
+            // El menú móvil no tiene altura hasta que Alpine lo abre.
+            new MutationObserver(() => {
+                const ahoraVisible = nav.clientHeight > 0;
+                if (ahoraVisible && !visible) restaurar();
+                visible = ahoraVisible;
+            }).observe(sidebar, { attributes: true, attributeFilter: ['style', 'class'] });
+        })();
+    </script>
 
 </div>

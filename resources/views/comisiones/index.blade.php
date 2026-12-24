@@ -99,7 +99,7 @@
                     </div>
 
                     <div class="overflow-x-auto rounded-lg border border-gray-200">
-                        <table class="min-w-full divide-y divide-gray-200" data-responsive="off">
+                        <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Fecha</th>

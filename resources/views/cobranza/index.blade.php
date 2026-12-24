@@ -2,7 +2,7 @@
 
 @section('title', 'Cobranza - SIGG')
 @section('page-title', 'Cobranza')
-@section('page-subtitle', 'Saldos pendientes de productos y membresías')
+@section('page-subtitle', 'Saldos pendientes de productos, membresías y eventos')
 
 @section('content')
 <div x-data="{ modal: {{ $errors->any() ? 'true' : 'false' }}, venta: {} }" class="w-full space-y-5">
@@ -14,9 +14,10 @@
     <form method="GET" class="bg-white rounded-lg shadow-sm p-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <input name="search" value="{{ request('search') }}" placeholder="Alumno o DNI" class="px-4 py-2 border border-gray-300 rounded-lg">
         <select name="tipo_venta" class="px-4 py-2 border border-gray-300 rounded-lg">
-            <option value="">Productos y membresías</option>
+            <option value="">Productos, membresías y eventos</option>
             <option value="producto" @selected(request('tipo_venta') === 'producto')>Productos</option>
             <option value="membresia" @selected(request('tipo_venta') === 'membresia')>Membresías</option>
+            <option value="evento" @selected(request('tipo_venta') === 'evento')>Eventos</option>
         </select>
         <select name="estado_pago" class="px-4 py-2 border border-gray-300 rounded-lg">
             <option value="">Todos los estados</option>
@@ -50,9 +51,9 @@
                     @forelse($ventas as $venta)
                     <tr>
                         <td class="px-4 py-3 text-sm font-medium">#{{ $venta->id_venta }}</td>
-                        <td class="px-4 py-3 text-sm">{{ $venta->alumno->nombreCompleto ?? 'Venta rápida' }}</td>
+                        <td class="px-4 py-3 text-sm">{{ $venta->cliente_nombre }}</td>
                         <td class="px-4 py-3 text-sm">
-                            {{ $venta->tipo_venta === 'membresia' ? ($venta->membresia->mem_nombre ?? $venta->membresiaAlumno?->membresia?->mem_nombre ?? 'Membresía') : 'Productos' }}
+                            {{ $venta->concepto_descripcion }}
                             @if($venta->estado_venta === 'reservado')<span class="block text-xs text-amber-700">Stock apartado</span>@endif
                             @if($venta->stock_liberado_at)<span class="block text-xs text-red-700">Stock liberado por vencimiento</span>@endif
                         </td>
@@ -63,7 +64,7 @@
                         <td class="px-4 py-3 text-center">
                             @can('cobranza.abonar')
                             @if(!$venta->stock_liberado_at || auth()->user()->hasRole('Administrador'))
-                            <button type="button" @click="venta = {{ Js::from(['id' => $venta->id_venta, 'saldo' => (float) $venta->saldo, 'alumno' => $venta->alumno->nombreCompleto ?? 'Venta rápida']) }}; modal = true" class="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm">Registrar abono</button>
+                            <button type="button" @click="venta = {{ Js::from(['id' => $venta->id_venta, 'saldo' => (float) $venta->saldo, 'alumno' => $venta->cliente_nombre]) }}; modal = true" class="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm">Registrar abono</button>
                             @else
                             <span class="text-xs text-gray-500">Requiere Administrador</span>
                             @endif

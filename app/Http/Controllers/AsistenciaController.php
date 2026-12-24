@@ -60,6 +60,10 @@ class AsistenciaController extends Controller
                 ->withInput();
         }
 
+        if (! app(\App\Services\GuardianService::class)->autorizado($alumno)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['codigo_documento' => 'Falta verificar la autorización del apoderado. Consulta con recepción.']);
+        }
+
         if (! $this->attendanceService->validarMembresiaVigente($alumno)) {
             if ($request->expectsJson()) {
                 return response()->json(['error' => 'El alumno no tiene una membresía vigente'], 422);

@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class EventoInscripcion extends Model
 {
     protected $table = 'evento_inscripciones';
+
     protected $primaryKey = 'id_inscripcion';
+
     protected $guarded = [];
 
     protected $casts = [
@@ -35,6 +37,28 @@ class EventoInscripcion extends Model
     public function registrador(): BelongsTo
     {
         return $this->belongsTo(User::class, 'fkuser', 'id');
+    }
+
+    public function venta(): BelongsTo
+    {
+        return $this->belongsTo(Venta::class, 'fkventa', 'id_venta');
+    }
+
+    public function getSaldoPendienteAttribute(): float
+    {
+        if ($this->cancelada) {
+            return 0.0;
+        }
+        if ($this->venta) {
+            return max(0, (float) $this->venta->saldo);
+        }
+
+        return $this->insc_estado_pago === 'completo' ? 0.0 : (float) $this->insc_monto;
+    }
+
+    public function getCanceladaAttribute(): bool
+    {
+        return $this->venta?->estado_venta === 'anulado';
     }
 
     public function getNombreAsistenteAttribute(): string

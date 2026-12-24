@@ -151,8 +151,8 @@
             <thead>
                 <tr>
                     <th>Fecha</th>
-                    <th>Alumno</th>
-                    <th>Producto</th>
+                    <th>Cliente</th>
+                    <th>Concepto</th>
                     <th class="text-right">Total</th>
                 </tr>
             </thead>
@@ -160,8 +160,8 @@
                 @forelse($ventas['ventas'] as $venta)
                 <tr>
                     <td>{{ $venta->created_at->format('d/m/Y H:i') }}</td>
-                    <td>{{ $venta->alumno->nombreCompleto ?? 'Venta rápida' }}</td>
-                    <td>{{ $venta->producto->prod_nombre ?? '-' }}</td>
+                    <td>{{ $venta->cliente_nombre }}</td>
+                    <td>{{ $venta->tipo_venta === 'evento' ? $venta->concepto_descripcion : ($venta->producto->prod_nombre ?? '-') }}</td>
                     <td class="text-right">S/ {{ number_format($venta->venta_total, 2) }}</td>
                 </tr>
                 @empty
@@ -183,8 +183,8 @@
             <thead>
                 <tr>
                     <th>Fecha</th>
-                    <th>Alumno</th>
-                    <th>Membresía</th>
+                    <th>Cliente</th>
+                    <th>Concepto</th>
                     <th>Método</th>
                     <th class="text-right">Monto</th>
                 </tr>
@@ -193,8 +193,8 @@
                 @forelse($pagos['pagos'] as $pago)
                 <tr>
                     <td>{{ $pago->created_at->format('d/m/Y H:i') }}</td>
-                    <td>{{ $pago->venta->alumno->nombreCompleto ?? 'Venta rápida' }}</td>
-                    <td>{{ $pago->venta->tipo_venta === 'membresia' ? ($pago->venta->membresiaAlumno->membresia->mem_nombre ?? 'Membresía') : 'Productos' }}</td>
+                    <td>{{ $pago->venta?->cliente_nombre ?? 'Venta rápida' }}</td>
+                    <td>{{ $pago->venta?->concepto_descripcion ?? 'Productos' }}</td>
                     <td>{{ $pago->metodo->metod_nombre ?? '-' }}</td>
                     <td class="text-right">S/ {{ number_format($pago->monto, 2) }}</td>
                 </tr>

@@ -4,27 +4,13 @@
 @section('page-title', 'Ficha del alumno')
 @section('page-subtitle', 'Información, membresías, pagos y asistencias')
 
-@push('styles')
-<style>
-    .modal-preview-documento .sigg-modal-panel {
-        height: calc(100dvh - 2rem);
-        max-height: calc(100dvh - 2rem) !important;
-    }
-
-    @media (max-width: 767px) {
-        .modal-preview-documento .sigg-modal-panel {
-            height: 96dvh !important;
-            max-height: 96dvh !important;
-        }
-    }
-</style>
-@endpush
-
 @section('content')
 <div x-data="{ activeTab: 'info', accionesAbiertas: false, showEditModal: {{ request()->boolean('editar') || $errors->any() ? 'true' : 'false' }}, showTransferModal: false, transferMembresiaId: null, transferAlumnoDestino: '', transferSearch: '', alumnosTransferencia: @js(($alumnosTransferencia ?? collect())->values()), showPreviewModal: false, previewUrl: '', previewLoading: false, modalCongelar: false, urlCongelar: '', modalAjustar: false, urlAjustar: '', selectedAlumno: @js($alumno->toArray()), editUrl: @js(route('alumnos.update', $alumno->id_alumno)), openEditModal(){ this.selectedAlumno = @js($alumno->toArray()); this.showEditModal = true; }, closeEditModal(){ this.showEditModal = false; }, openTransferModal(id){ this.transferMembresiaId = id; this.transferAlumnoDestino = ''; this.transferSearch = ''; this.showTransferModal = true; }, openPreview(url){ this.previewLoading = true; this.previewUrl = ''; this.showPreviewModal = true; this.$nextTick(() => { this.previewUrl = url; }); }, closePreview(){ this.showPreviewModal = false; this.previewUrl = ''; this.previewLoading = false; } }" class="container mx-auto px-0 py-2 sm:px-4 sm:py-6">
     <div class="mb-3 sm:mb-6">
         <x-back-link :href="route('alumnos.index')">Volver al listado</x-back-link>
     </div>
+
+    @include('alumnos.apoderado-panel')
 
     <div class="bg-white rounded-lg shadow-sm overflow-hidden mb-6">
         <div class="bg-gradient-to-r from-pink-600 to-pink-700 px-4 py-4 sm:px-6">
@@ -64,9 +50,7 @@
             </button>
             <div x-cloak x-show="accionesAbiertas" class="mt-2 flex flex-col gap-2 sm:hidden">
                 <button type="button" @click="openPreview('{{ route('alumnos.boleta', [$alumno->id_alumno, 'preview' => 1]) }}')" class="min-h-[44px] px-4 py-2 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium text-left"><i class="fas fa-eye mr-2"></i>Visualizar boleta</button>
-                <a href="{{ route('alumnos.boleta', $alumno->id_alumno) }}" download class="flex min-h-[44px] items-center px-4 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium"><i class="fas fa-download mr-2"></i>Descargar boleta</a>
                 <button type="button" @click="openPreview('{{ route('alumnos.contrato', [$alumno->id_alumno, 'preview' => 1]) }}')" class="min-h-[44px] px-4 py-2 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium text-left"><i class="fas fa-eye mr-2"></i>Visualizar contrato</button>
-                <a href="{{ route('alumnos.contrato', $alumno->id_alumno) }}" download class="flex min-h-[44px] items-center px-4 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium"><i class="fas fa-download mr-2"></i>Descargar contrato</a>
                 @if($telefono)
                     <a href="https://wa.me/{{ str_starts_with($telefono, '51') ? $telefono : '51'.$telefono }}?text={{ urlencode('Hola '.$alumno->alum_nombre.', te enviamos tu boleta y contrato de inscripción. Puedes visualizarlos en el sistema.') }}" target="_blank" rel="noopener noreferrer" class="flex min-h-[44px] items-center px-4 py-2 bg-green-500 text-white rounded-lg text-sm font-medium"><i class="fab fa-whatsapp mr-2"></i>Enviar por WhatsApp</a>
                 @endif
@@ -75,15 +59,9 @@
                 <button type="button" @click="openPreview('{{ route('alumnos.boleta', [$alumno->id_alumno, 'preview' => 1]) }}')" class="px-4 py-2 bg-white text-blue-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
                     <i class="fas fa-eye mr-1"></i> Visualizar boleta
                 </button>
-                <a href="{{ route('alumnos.boleta', $alumno->id_alumno) }}" download class="px-4 py-2 bg-white text-green-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
-                    <i class="fas fa-download mr-1"></i> Descargar boleta
-                </a>
                 <button type="button" @click="openPreview('{{ route('alumnos.contrato', [$alumno->id_alumno, 'preview' => 1]) }}')" class="px-4 py-2 bg-white text-blue-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
                     <i class="fas fa-eye mr-1"></i> Visualizar contrato
                 </button>
-                <a href="{{ route('alumnos.contrato', $alumno->id_alumno) }}" download class="px-4 py-2 bg-white text-green-600 rounded-lg hover:bg-gray-100 transition text-sm font-medium">
-                    <i class="fas fa-download mr-1"></i> Descargar contrato
-                </a>
                 @if($telefono)
                     <a href="https://wa.me/{{ str_starts_with($telefono, '51') ? $telefono : '51'.$telefono }}?text={{ urlencode('Hola '.$alumno->alum_nombre.', te enviamos tu boleta y contrato de inscripción. Puedes visualizarlos en el sistema.') }}" target="_blank" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition text-sm font-medium">
                         <i class="fab fa-whatsapp mr-1"></i> Enviar por WhatsApp
@@ -456,7 +434,7 @@
                 <div class="px-6 pb-6">
                     <h3 class="text-sm font-bold text-gray-900 mb-2">Historial (inmutable)</h3>
                     <div class="overflow-x-auto">
-                        <table data-responsive="off" class="min-w-full divide-y divide-gray-200">
+                        <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tipo</th>
@@ -554,7 +532,7 @@
         <div class="flex h-full min-h-0 flex-col gap-3">
             <div class="relative min-h-0 flex-1">
                 <template x-if="previewUrl">
-                    <iframe :src="previewUrl" @load="previewLoading = false" class="absolute inset-0 h-full w-full border border-gray-200 rounded-lg"></iframe>
+                    <iframe :src="previewUrl + '#zoom=' + Math.min(90, Math.floor(($el.parentElement.clientWidth - 32) / 8.2)) + '&navpanes=0'" title="Vista previa de boleta o contrato" @load="previewLoading = false" class="absolute inset-0 h-full w-full border border-gray-200 rounded-lg"></iframe>
                 </template>
                 <div x-show="previewLoading" class="absolute inset-0 flex items-center justify-center rounded-lg border border-gray-200 bg-white">
                     <p class="text-sm font-medium text-gray-600">Cargando vista previa del documento...</p>

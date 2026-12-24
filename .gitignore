@@ -19,6 +19,11 @@
 /storage/*.key
 /storage/pail
 /vendor
+# Herramientas temporales de auditoría y verificación local
+/tools/
+# Entregables generados de auditoría local
+/docs/
+/docs/auditoria-bd-entrega.zip
 Homestead.json
 Homestead.yaml
 Thumbs.db

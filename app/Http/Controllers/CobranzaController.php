@@ -23,7 +23,16 @@ class CobranzaController extends Controller
     {
         $this->authorize('viewAny', Venta::class);
 
-        $query = Venta::with(['alumno', 'sede', 'cuotas', 'membresia', 'membresiaAlumno.membresia', 'detalles.producto'])
+        $query = Venta::with([
+            'alumno',
+            'sede',
+            'cuotas',
+            'membresia',
+            'membresiaAlumno.membresia',
+            'detalles.producto',
+            'eventoInscripcion.alumno',
+            'eventoInscripcion.evento',
+        ])
             ->where('saldo', '>', 0)
             ->where('estado_venta', '!=', 'anulado');
 
@@ -40,7 +49,7 @@ class CobranzaController extends Controller
     {
         $this->authorize('viewAny', Venta::class);
 
-        $query = Cuota::with(['venta.alumno', 'venta.sede'])
+        $query = Cuota::with(['venta.alumno', 'venta.sede', 'venta.eventoInscripcion.alumno', 'venta.eventoInscripcion.evento'])
             ->whereNotNull('fkventa')
             ->whereHas('venta', fn ($q) => $q->where('estado_venta', '!=', 'anulado'))
             ->where(function ($q) {
@@ -67,7 +76,15 @@ class CobranzaController extends Controller
     {
         $this->authorize('viewAny', Venta::class);
 
-        $query = Abono::with(['venta.alumno', 'venta.membresiaAlumno.membresia', 'metodo', 'user', 'sede']);
+        $query = Abono::with([
+            'venta.alumno',
+            'venta.membresiaAlumno.membresia',
+            'venta.eventoInscripcion.alumno',
+            'venta.eventoInscripcion.evento',
+            'metodo',
+            'user',
+            'sede',
+        ]);
 
         if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
             $query->where('fksede', auth()->user()->fksede);
@@ -80,9 +97,12 @@ class CobranzaController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->string('search');
-            $query->whereHas('venta.alumno', fn ($q) => $q->where('alum_nombre', 'like', "%{$search}%")
-                ->orWhere('alum_apellido', 'like', "%{$search}%")
-                ->orWhere('alum_numDoc', 'like', "%{$search}%"));
+            $query->whereHas('venta', function ($q) use ($search) {
+                $q->whereHas('alumno', fn ($aq) => $aq->where('alum_nombre', 'like', "%{$search}%")
+                    ->orWhere('alum_apellido', 'like', "%{$search}%")
+                    ->orWhere('alum_numDoc', 'like', "%{$search}%"))
+                    ->orWhereHas('eventoInscripcion', fn ($iq) => $iq->where('insc_nombre', 'like', "%{$search}%"));
+            });
         }
 
         return view('cobranza.historial', [
@@ -135,9 +155,12 @@ class CobranzaController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->string('search');
-            $query->whereHas('alumno', fn ($q) => $q->where('alum_nombre', 'like', "%{$search}%")
-                ->orWhere('alum_apellido', 'like', "%{$search}%")
-                ->orWhere('alum_numDoc', 'like', "%{$search}%"));
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('alumno', fn ($aq) => $aq->where('alum_nombre', 'like', "%{$search}%")
+                    ->orWhere('alum_apellido', 'like', "%{$search}%")
+                    ->orWhere('alum_numDoc', 'like', "%{$search}%"))
+                    ->orWhereHas('eventoInscripcion', fn ($iq) => $iq->where('insc_nombre', 'like', "%{$search}%"));
+            });
         }
     }
 }

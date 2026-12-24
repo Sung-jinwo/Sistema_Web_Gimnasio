@@ -89,4 +89,37 @@ class Venta extends Model
     {
         return $this->hasOne(MembresiaAlumno::class, 'fkventa', 'id_venta');
     }
+
+    public function eventoInscripcion()
+    {
+        return $this->hasOne(EventoInscripcion::class, 'fkventa', 'id_venta');
+    }
+
+    public function getClienteNombreAttribute(): string
+    {
+        if ($this->alumno) {
+            return $this->alumno->nombreCompleto;
+        }
+
+        if ($this->tipo_venta === 'evento') {
+            return $this->eventoInscripcion?->nombre_asistente ?? 'Inscripción a evento';
+        }
+
+        return 'Venta rápida';
+    }
+
+    public function getConceptoDescripcionAttribute(): string
+    {
+        if ($this->tipo_venta === 'membresia') {
+            return $this->membresia?->mem_nombre
+                ?? $this->membresiaAlumno?->membresia?->mem_nombre
+                ?? 'Membresía';
+        }
+
+        if ($this->tipo_venta === 'evento') {
+            return 'Evento: '.($this->eventoInscripcion?->evento?->event_nombre ?? 'Sin evento');
+        }
+
+        return 'Productos';
+    }
 }

@@ -35,7 +35,7 @@
                 <i class="fas fa-dumbbell text-white text-2xl"></i>
             </div>
             <h1 class="text-3xl font-bold text-gray-900">Recuperar Contraseña</h1>
-            <p class="text-gray-600 mt-2">Ingrese su correo electrónico para recibir el enlace de recuperación</p>
+            <p class="text-gray-600 mt-2">Solo administradores. Si eres empleado, contacta al administrador para recuperar tu acceso.</p>
         </div>
 
         {{-- Mensajes de estado --}}

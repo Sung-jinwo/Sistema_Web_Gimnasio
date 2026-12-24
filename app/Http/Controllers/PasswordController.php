@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
 
 class PasswordController extends Controller
 {
@@ -31,6 +32,8 @@ class PasswordController extends Controller
             'email.email' => 'Debe ingresar un correo electrónico válido',
         ]);
 
+        $this->validateRecoveryAdministrator($request->input('email'));
+
         $status = Password::sendResetLink(
             $request->only('email')
         );
@@ -51,6 +54,8 @@ class PasswordController extends Controller
      */
     public function edit(Request $request, string $token)
     {
+        $this->validateRecoveryAdministrator($request->query('email'));
+
         return view('auth.reset-password', ['request' => $request, 'token' => $token]);
     }
 
@@ -70,6 +75,8 @@ class PasswordController extends Controller
             'password.required' => 'La contraseña es obligatoria',
             'password.confirmed' => 'Las contraseñas no coinciden',
         ]);
+
+        $this->validateRecoveryAdministrator($request->input('email'));
 
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
@@ -98,6 +105,17 @@ class PasswordController extends Controller
     public function showChangePassword()
     {
         return view('auth.change-password');
+    }
+
+    private function validateRecoveryAdministrator(mixed $email): void
+    {
+        $user = is_string($email) ? User::where('email', $email)->first() : null;
+
+        if (! $user || ! $user->hasRole('Administrador')) {
+            throw ValidationException::withMessages([
+                'email' => 'La recuperación está disponible solo para administradores. Contacta al administrador para recuperar tu acceso.',
+            ]);
+        }
     }
 
     /**

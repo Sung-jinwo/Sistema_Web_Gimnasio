@@ -38,12 +38,13 @@ class AlumnoController extends Controller
         $sexos = Sexo::orderBy('sexo_nombre')->get();
         $reporteColumnas = \App\Services\ReporteMensualService::columnas();
         $reporteAnios = app(\App\Services\ReporteMensualService::class)->aniosDisponibles();
+        $registradores = auth()->user()->hasRole('Administrador') ? \App\Models\User::where('estado', true)->orderBy('name')->get(['id', 'name']) : collect();
 
         if ($request->expectsJson()) {
             return response()->json($alumnos);
         }
 
-        return view('alumnos.index', compact('alumnos', 'sedes', 'sexos', 'reporteColumnas', 'reporteAnios'));
+        return view('alumnos.index', compact('alumnos', 'sedes', 'sexos', 'reporteColumnas', 'reporteAnios', 'registradores'));
     }
 
     public function store(AlumnoRequest $request)
@@ -54,7 +55,13 @@ class AlumnoController extends Controller
         $validatedData['fkuser'] = auth()->id();
         $validatedData['alum_estado'] = true;
 
-        $alumno = Alumno::create($validatedData);
+        $alumno = \Illuminate\Support\Facades\DB::transaction(function () use ($validatedData) {
+            $guardian = app(\App\Services\GuardianService::class);
+            $alumno = Alumno::create($guardian->datosAlumno($validatedData));
+            $guardian->guardar($alumno, $validatedData);
+
+            return $alumno;
+        });
 
         $this->auditService->registrarCreacion(
             'alumnos',
@@ -68,16 +75,17 @@ class AlumnoController extends Controller
                 'success' => true,
                 'message' => 'Alumno creado exitosamente',
                 'alumno' => $alumno,
+                'siguiente_url' => app(\App\Services\GuardianService::class)->esMenor($alumno) ? route('alumnos.show', $alumno).'#apoderado' : null,
             ], 201);
         }
 
-        return redirect()->route('alumnos.index')
+        return redirect()->to(app(\App\Services\GuardianService::class)->esMenor($alumno) ? route('alumnos.show', $alumno).'#apoderado' : route('alumnos.index'))
             ->with('success', 'Alumno creado exitosamente');
     }
 
     public function show($id)
     {
-        $alumno = Alumno::findOrFail($id);
+        $alumno = Alumno::with('apoderado')->findOrFail($id);
         $this->authorize('view', $alumno);
 
         $ficha = $this->alumnoService->obtenerFichaCompleta($id);
@@ -105,7 +113,7 @@ class AlumnoController extends Controller
 
     public function edit($id)
     {
-        $alumno = Alumno::findOrFail($id);
+        $alumno = Alumno::with('apoderado')->findOrFail($id);
         $this->authorize('update', $alumno);
 
         if (request()->expectsJson()) {
@@ -135,7 +143,12 @@ class AlumnoController extends Controller
             $validatedData['alum_estado'] = $request->boolean('alum_estado');
         }
 
-        $alumno->update($validatedData);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($alumno, $validatedData) {
+            $alumno = Alumno::lockForUpdate()->findOrFail($alumno->id_alumno);
+            $guardian = app(\App\Services\GuardianService::class);
+            $alumno->update($guardian->datosAlumno($validatedData));
+            $guardian->guardar($alumno, $validatedData);
+        });
 
         $this->auditService->registrarEdicion(
             'alumnos',
@@ -149,7 +162,7 @@ class AlumnoController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Alumno actualizado exitosamente',
-                'alumno' => $alumno->fresh(),
+                'alumno' => $alumno->fresh('apoderado'),
             ]);
         }
 

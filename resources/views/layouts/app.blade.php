@@ -9,6 +9,7 @@
         $tituloPestana = trim($__env->yieldContent('page-title')) ?: trim($__env->yieldContent('title'));
     @endphp
     <title>{{ $tituloPestana ? $tituloPestana.' | SIGG' : 'SIGG' }}</title>
+    <script>document.documentElement.classList.add('sigg-js');</script>
     <style>
         /* Critical: pinta el fondo antes de que cargue el CSS de Vite (evita flash blanco). */
         html { background-color: #f9fafb; }
@@ -69,39 +70,41 @@
         .btn-accion:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
         .btn-accion::after { content: none; }
         @media (prefers-reduced-motion: reduce) { .btn-accion, .btn-accion:hover { transform: none; } }
-        main table.responsive-cards > tbody > tr.sigg-ver-mas-row { display: none; }
-        @media (max-width: 767px) {
-            main table.responsive-cards, main table.responsive-cards > tbody { display: block; width: 100%; }
-            main table.responsive-cards > thead { display: none; }
-            main table.responsive-cards > tbody > tr { display: block; margin: .75rem; padding: .75rem; border: 1px solid #e5e7eb; border-radius: .75rem; background: white; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
-            main table.responsive-cards > tbody > tr > td { display: flex !important; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: .5rem !important; text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; }
-            main table.responsive-cards > tbody > tr > td::before { content: attr(data-label); color: #6b7280; font-weight: 600; text-align: left; flex-shrink: 0; max-width: 42%; }
-            main table.responsive-cards > tbody > tr > td > :is(span, a, div, p) { min-width: 0; }
-            main table.responsive-cards > tbody > tr > td[colspan] { display: block !important; text-align: center !important; }
-            main table.responsive-cards > tbody > tr > td[colspan]::before { display: none; }
+        :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-ver-mas-row { display: none; }
+        @media (width < 768px) {
+            /* No pintar la tabla sin etiquetas mientras se prepara su tarjeta. */
+            html.sigg-js :is(main, .sigg-modal-panel) table:has(> thead > tr > th):not(.responsive-cards):not([data-responsive="off"]) { visibility: hidden; }
+            :is(main, .sigg-modal-panel) table.responsive-cards, :is(main, .sigg-modal-panel) table.responsive-cards > tbody { display: block; width: 100%; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > thead { display: none; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr { display: block; margin: .75rem; padding: .75rem; border: 1px solid #e5e7eb; border-radius: .75rem; background: white; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td { display: flex !important; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: .5rem !important; text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td::before { content: attr(data-label); color: #6b7280; font-weight: 600; text-align: left; flex-shrink: 0; max-width: 42%; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td > :is(span, a, div, p) { min-width: 0; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[colspan] { display: block !important; text-align: center !important; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[colspan]::before { display: none; }
             /* Campos marcados para ocultar en móvil. */
-            main table.responsive-cards > tbody > tr > td[data-card-rol="oculto"] { display: none !important; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="oculto"] { display: none !important; }
             /* Tarjeta compacta: lo secundario se revela con "Ver más". */
-            main table[data-card="compacta"].responsive-cards > tbody > tr > td[data-card-rol="secundario"] { display: none !important; }
-            main table[data-card="compacta"].responsive-cards > tbody > tr.sigg-expandida > td[data-card-rol="secundario"] { display: flex !important; }
+            :is(main, .sigg-modal-panel) table[data-card="compacta"].responsive-cards > tbody > tr > td[data-card-rol="secundario"] { display: none !important; }
+            :is(main, .sigg-modal-panel) table[data-card="compacta"].responsive-cards > tbody > tr.sigg-expandida > td[data-card-rol="secundario"] { display: flex !important; }
             /* Fila de acciones: controles táctiles con texto visible para evitar iconos ambiguos. */
-            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] { flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left !important; }
-            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"]::before { display: block; width: 100%; max-width: none; }
-            main table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] > :is(div, form) { display: flex; flex-wrap: wrap; justify-content: flex-start !important; gap: .5rem; width: 100%; }
-            main table.responsive-cards .btn-accion { width: auto; min-width: 2.75rem; height: 2.75rem; padding: .625rem .75rem; gap: .5rem; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .5rem; background-color: color-mix(in srgb, currentColor 7%, white); font-size: .95rem; font-weight: 600; }
-            main table.responsive-cards .btn-accion::after { content: attr(title); font-size: .8125rem; line-height: 1.1; }
-            main table.responsive-cards > tbody > tr > td .btn-accion:hover { transform: none; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] { flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left !important; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="acciones"]::before { display: block; width: 100%; max-width: none; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] > :is(div, form) { display: flex; flex-wrap: wrap; justify-content: flex-start !important; gap: .5rem; width: 100%; }
+            :is(main, .sigg-modal-panel) table.responsive-cards .btn-accion { width: auto; min-width: 2.75rem; height: 2.75rem; padding: .625rem .75rem; gap: .5rem; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .5rem; background-color: color-mix(in srgb, currentColor 7%, white); font-size: .95rem; font-weight: 600; }
+            :is(main, .sigg-modal-panel) table.responsive-cards .btn-accion::after { content: attr(title); font-size: .8125rem; line-height: 1.1; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td .btn-accion:hover { transform: none; }
             /* Botón "Ver más / Ver menos" como pie de la tarjeta. */
-            main table.responsive-cards > tbody > tr.sigg-con-toggle { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-            main table.responsive-cards > tbody > tr.sigg-ver-mas-row { display: block; margin: 0 .75rem .75rem; padding: .25rem .75rem .6rem; border: 1px solid #e5e7eb; border-top: 0; border-radius: 0 0 .75rem .75rem; background: white; }
-            main table.responsive-cards > tbody > tr.sigg-ver-mas-row > td { display: block !important; text-align: center !important; padding: 0 !important; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-con-toggle { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-ver-mas-row { display: block; margin: 0 .75rem .75rem; padding: .25rem .75rem .6rem; border: 1px solid #e5e7eb; border-top: 0; border-radius: 0 0 .75rem .75rem; background: white; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-ver-mas-row > td { display: block !important; text-align: center !important; padding: 0 !important; }
             .sigg-ver-mas-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1rem; min-height: 44px; font-size: .8rem; font-weight: 600; color: #db2777; border-radius: 9999px; }
             .sigg-ver-mas-btn:hover { background-color: #fdf2f8; }
             .sigg-ver-mas-btn:focus-visible { outline: 2px solid #db2777; outline-offset: 2px; }
             /* Inputs dentro de tarjetas (comisiones, caja): sin desborde. */
-            main table.responsive-cards input, main table.responsive-cards select, main table.responsive-cards textarea { max-width: 100%; min-width: 0; }
+            :is(main, .sigg-modal-panel) table.responsive-cards input, :is(main, .sigg-modal-panel) table.responsive-cards select, :is(main, .sigg-modal-panel) table.responsive-cards textarea { max-width: 100%; min-width: 0; }
             /* Tablas anidadas: scroll horizontal interno, no tarjeta-dentro-de-tarjeta. */
-            main table.responsive-cards > tbody > tr > td > table { display: block; overflow-x: auto; min-width: 0; flex: 1 1 auto; }
+            :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td > table { display: block; overflow-x: auto; min-width: 0; flex: 1 1 auto; }
             /* Modales en móvil: centrados, con margen seguro y scroll interno. */
             .sigg-modal-overlay { align-items: center !important; justify-content: center !important; padding: .75rem !important; }
             .sigg-modal-panel { width: 100% !important; max-width: none !important; height: auto !important; max-height: calc(100dvh - 1.5rem) !important; border-radius: .75rem !important; margin: 0 !important; }
@@ -110,8 +113,29 @@
         html.sigg-bloqueado, html.sigg-bloqueado body { overflow: hidden; }
         html.sigg-bloqueado .sigg-contenido, html.sigg-bloqueado aside nav { overflow: hidden; }
         .sigg-modal-overlay { z-index: 100; overscroll-behavior: contain; padding-top: max(.75rem, env(safe-area-inset-top)); padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+        /* El visor necesita una altura definida; su iframe absoluto no aporta altura. */
+        .modal-preview-documento .sigg-modal-panel {
+            width: 100%;
+            max-width: 64rem;
+            height: 90dvh;
+            max-height: calc(100dvh - 2rem);
+        }
+        .modal-preview-documento .sigg-modal-panel > div:nth-child(2) {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 1rem;
+        }
+        .modal-preview-documento .sigg-modal-panel > div:nth-child(2) > div {
+            flex: 1;
+            height: auto;
+        }
+        @media (width < 768px) {
+            .modal-preview-documento .sigg-modal-panel { height: calc(100dvh - 1.5rem) !important; }
+            .modal-preview-documento .sigg-modal-panel > div:nth-child(2) { padding: .75rem; }
+        }
         @media (prefers-reduced-motion: reduce) {
-            main table.responsive-cards .btn-accion { transition: none; }
+            :is(main, .sigg-modal-panel) table.responsive-cards .btn-accion { transition: none; }
         }
     </style>
 
@@ -302,7 +326,7 @@
         // Reemplaza el etiquetador inicial: siggEtiquetas() es idempotente, procesa filas nuevas
         // insertadas por AJAX y respeta las clases de tarjeta compacta.
         (() => {
-            const ACCION_REGEX = /acci[oó]n(?:es)?$/i;
+            const ACCION_REGEX = /^(?:acci[oó]n(?:es)?|detalle(?:s)?|ver)$/i;
             const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
             function esColAccion(th) {
@@ -312,10 +336,11 @@
             function leerPlanTh(tabla) {
                 const ths = [...tabla.querySelectorAll(':scope > thead > tr > th')];
                 return ths.map((th, idx) => {
-                    if (esColAccion(th)) return { idx, rol: 'acciones' };
-                    if (th.hasAttribute('data-card-prioritario')) return { idx, rol: 'prioritario' };
-                    if (th.hasAttribute('data-card-oculto')) return { idx, rol: 'oculto' };
-                    return { idx, rol: tabla.dataset.card === 'compacta' ? 'secundario' : 'visible' };
+                    const etiqueta = th.textContent.trim();
+                    if (esColAccion(th)) return { idx, etiqueta, rol: 'acciones' };
+                    if (th.hasAttribute('data-card-prioritario')) return { idx, etiqueta, rol: 'prioritario' };
+                    if (th.hasAttribute('data-card-oculto')) return { idx, etiqueta, rol: 'oculto' };
+                    return { idx, etiqueta, rol: tabla.dataset.card === 'compacta' ? 'secundario' : 'visible' };
                 });
             }
 
@@ -323,6 +348,7 @@
                 fila.querySelectorAll(':scope > td').forEach((td, i) => {
                     const p = plan[i];
                     if (!p) return;
+                    td.dataset.label = p.etiqueta;
                     td.dataset.cardRol = p.rol;
                     if (p.rol === 'acciones') {
                         td.style.justifyContent = 'center';
@@ -408,9 +434,16 @@
             }
 
             const siggEtiquetas = (raiz = document) => {
-                raiz.querySelectorAll('main table').forEach(procesarTabla);
+                const tablas = new Set(raiz.querySelectorAll('table'));
+                const tablaPadre = raiz.closest?.('table');
+                if (tablaPadre) tablas.add(tablaPadre);
+                tablas.forEach(tabla => {
+                    if (tabla.closest('main, .sigg-modal-panel')) procesarTabla(tabla);
+                });
             };
 
+            // El contenido ya está parseado: preparar antes de esperar a Vite/Alpine.
+            siggEtiquetas();
             document.addEventListener('DOMContentLoaded', () => siggEtiquetas());
 
             // Observer para filas añadidas por JS (Alpine/AJAX).

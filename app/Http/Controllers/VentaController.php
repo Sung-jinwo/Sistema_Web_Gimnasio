@@ -15,7 +15,6 @@ use App\Services\CommissionService;
 use App\Services\InventoryReservationService;
 use App\Services\SaleService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class VentaController extends Controller
 {
@@ -38,7 +37,15 @@ class VentaController extends Controller
     {
         $this->authorize('viewAny', Venta::class);
 
-        $query = Venta::with(['alumno', 'user', 'sede', 'metodo', 'producto']);
+        $query = Venta::with([
+            'alumno',
+            'user',
+            'sede',
+            'metodo',
+            'producto',
+            'eventoInscripcion.alumno',
+            'eventoInscripcion.evento',
+        ]);
 
         // Solo los usuarios con rol Local están asociados a una sede.
         if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
@@ -51,9 +58,13 @@ class VentaController extends Controller
         }
 
         if ($request->has('search') && $request->search) {
-            $query->whereHas('alumno', function ($q) use ($request) {
-                $q->where('alum_nombre', 'like', '%'.$request->search.'%')
-                    ->orWhere('alum_apellido', 'like', '%'.$request->search.'%');
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('alumno', function ($aq) use ($search) {
+                    $aq->where('alum_nombre', 'like', '%'.$search.'%')
+                        ->orWhere('alum_apellido', 'like', '%'.$search.'%')
+                        ->orWhere('alum_numDoc', 'like', '%'.$search.'%');
+                })->orWhereHas('eventoInscripcion', fn ($iq) => $iq->where('insc_nombre', 'like', '%'.$search.'%'));
             });
         }
 
@@ -156,22 +167,9 @@ class VentaController extends Controller
     {
         $venta = Venta::with(['detalles.producto', 'comisiones'])->findOrFail($id);
         $this->authorize('delete', $venta);
-        $data = $request->validate(['motivo_anulacion' => 'required|string|max:500']);
-        if ($venta->estado_venta === 'anulado') {
-            return back()->withErrors(['venta' => 'La venta ya está anulada.']);
-        }
-        if ($venta->comisiones()->where('estado', 'liquidada')->exists()) {
-            return back()->withErrors(['venta' => 'No se puede anular una venta con comisión liquidada.']);
-        }
-        $valoresAnteriores = $venta->toArray();
-        DB::transaction(function () use ($venta, $data) {
-            $this->inventario->devolverStockAlAnular($venta);
-            $this->commissionService->anularComisionPorVenta($venta, auth()->id());
-            $venta->update(['estado_venta' => 'anulado', 'motivo_anulacion' => $data['motivo_anulacion'], 'anulada_por' => auth()->id(), 'anulada_at' => now()]);
-        });
-        $this->auditService->registrarEdicion('ventas', 'Venta', $venta->id_venta, $valoresAnteriores, $venta->fresh()->toArray());
 
-        return redirect()->route('ventas.index')->with('success', 'Venta anulada y stock restaurado.');
+        return redirect()->route('cancelaciones.index', ['venta' => $venta->id_venta])
+            ->with('info', 'Solicita la cancelación para que el administrador la revise.');
     }
 
     public function datosVentaRapida()
@@ -214,9 +212,14 @@ class VentaController extends Controller
         }
         $query->where('alum_numDoc', 'like', "%{$q}%");
 
-        return response()->json($query->orderBy('alum_numDoc')->limit(10)->get([
-            'id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc', 'alum_telefo',
-        ]));
+        return response()->json($query->with('apoderado')->orderBy('alum_numDoc')->limit(10)->get([
+            'id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc', 'alum_telefo', 'fecha_nac',
+        ])->map(function ($alumno) {
+            $datos = $alumno->only(['id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc', 'alum_telefo']);
+            $datos['autorizacion_pendiente'] = ! app(\App\Services\GuardianService::class)->autorizado($alumno);
+
+            return $datos;
+        }));
     }
 
     public function buscarProductos(Request $request)

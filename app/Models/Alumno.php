@@ -46,6 +46,11 @@ class Alumno extends Model
         return $this->hasMany(Padre::class, 'fkalumno', 'id_alumno');
     }
 
+    public function apoderado()
+    {
+        return $this->hasOne(ApoderadoAlumno::class, 'fkalumno', 'id_alumno')->latest('id_apoderado');
+    }
+
     public function sede()
     {
         return $this->belongsTo(Sede::class, 'fksede', 'id_sede');

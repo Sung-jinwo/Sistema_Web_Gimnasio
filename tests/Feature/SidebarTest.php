@@ -12,7 +12,7 @@ class SidebarTest extends TestCase
     {
         $cases = [
             'cobranza.vencidas' => 'cobranza',
-            'reportes.ventas' => 'reportes',
+            'ventas.index' => 'ventas',
         ];
 
         foreach ($cases as $routeName => $parentMenu) {
