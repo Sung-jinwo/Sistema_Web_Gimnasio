@@ -28,6 +28,7 @@ class SaleService
     public function crearVentaProducto(array $datos): Venta
     {
         return DB::transaction(function () use ($datos) {
+            app(GuardianService::class)->exigirAutorizacion($datos['fkalum'] ?? null);
             $this->validarCajaOperativa($datos);
             $items = $datos['detalles'] ?? [['fkproducto' => $datos['fkproducto'], 'cantidad' => $datos['cantidad'] ?? 1]];
             $productos = collect($items)->map(function ($item) use ($datos) {
@@ -90,6 +91,7 @@ class SaleService
     public function crearVentaMembresia(array $datos): Venta
     {
         return DB::transaction(function () use ($datos) {
+            app(GuardianService::class)->exigirAutorizacion($datos['fkalum'] ?? null);
             $this->validarCajaOperativa($datos);
             $membresia = Membresia::where('estado', 'A')->find($datos['fkmem']);
             if (! $membresia) {

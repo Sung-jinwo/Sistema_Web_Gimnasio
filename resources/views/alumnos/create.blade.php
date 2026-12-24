@@ -18,7 +18,7 @@
     </x-slot:icon>
 
     {{-- Contenido del formulario --}}
-    <form id="formCreateAlumno" action="{{ route('alumnos.store') }}" method="POST" data-no-loader class="space-y-6">
+    <form id="formCreateAlumno" action="{{ route('alumnos.store') }}" method="POST" data-no-loader class="space-y-6" x-data="{ fechaNacimiento: @js(old('fecha_nac', '')), get menor(){ return !!this.fechaNacimiento && this.fechaNacimiento > @js(today()->subYears(18)->toDateString()); } }">
         @csrf
 
         <div data-form-errors class="hidden p-4 bg-red-50 border-l-4 border-red-500 rounded" role="alert">
@@ -91,6 +91,7 @@
                     <input
                         type="date"
                         name="fecha_nac"
+                        x-model="fechaNacimiento"
                         required
                         max="{{ now()->toDateString() }}"
                         class="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
@@ -238,6 +239,7 @@
             </div>
         </div>
 
+        @include('alumnos.apoderado-campos', ['editar' => false])
     </form>
 
     {{-- Footer con botones --}}

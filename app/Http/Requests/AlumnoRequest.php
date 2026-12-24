@@ -75,6 +75,10 @@ class AlumnoRequest extends FormRequest
         }
 
         return [
+            'apoderado_nombre' => [$this->menor() ? 'required' : 'nullable', 'string', 'max:150'],
+            'apoderado_documento' => [$this->menor() ? 'required' : 'nullable', 'string', 'max:20', 'different:alum_numDoc'],
+            'apoderado_telefono' => [$this->menor() ? 'required' : 'nullable', 'string', 'max:20'],
+            'apoderado_parentesco' => [$this->menor() ? 'required' : 'nullable', 'in:padre,madre,tutor'],
             'alum_codigo' => 'required|string|max:20|unique:alumno,alum_codigo,'.$alumnoId.',id_alumno',
             'alum_nombre' => 'required|string|max:100',
             'alum_apellido' => 'required|string|max:100',
@@ -94,6 +98,11 @@ class AlumnoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'apoderado_nombre.required' => 'El menor necesita el nombre de su apoderado.',
+            'apoderado_documento.required' => 'Indica el documento del apoderado.',
+            'apoderado_documento.different' => 'El documento del apoderado debe ser distinto al del menor.',
+            'apoderado_telefono.required' => 'Indica un teléfono de contacto del apoderado.',
+            'apoderado_parentesco.required' => 'Selecciona si es padre, madre o tutor legal.',
             'alum_codigo.required' => 'El código del alumno es obligatorio.',
             'alum_codigo.unique' => 'El código del alumno ya está registrado.',
             'alum_codigo.max' => 'El código no puede exceder 20 caracteres.',
@@ -118,5 +127,14 @@ class AlumnoRequest extends FormRequest
             'fksede.required' => 'Debe seleccionar una sede.',
             'fksede.exists' => 'La sede seleccionada no es válida.',
         ];
+    }
+
+    private function menor(): bool
+    {
+        try {
+            return $this->filled('fecha_nac') && \Carbon\Carbon::parse($this->input('fecha_nac'))->startOfDay()->greaterThan(today()->subYears(18));
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

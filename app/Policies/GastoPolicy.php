@@ -28,6 +28,9 @@ class GastoPolicy
 
     public function update(User $user, Gasto $gasto): bool
     {
+        if (\App\Models\Devolucion::where('fkgasto', $gasto->id_gasto)->exists()) {
+            return false;
+        }
         if ($user->hasRole('Administrador')) {
             return true;
         }
@@ -41,6 +44,9 @@ class GastoPolicy
 
     public function delete(User $user, Gasto $gasto): bool
     {
+        if (\App\Models\Devolucion::where('fkgasto', $gasto->id_gasto)->exists()) {
+            return false;
+        }
         if ($user->hasRole('Administrador')) {
             return true;
         }

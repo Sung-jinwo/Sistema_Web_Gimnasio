@@ -15,6 +15,7 @@
     @endif
 
     <div class="flex flex-wrap justify-end gap-2">
+        <a href="{{ route('cancelaciones.index') }}" class="inline-flex min-h-[44px] items-center px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-sm"><i class="fas fa-rotate-left mr-2" aria-hidden="true"></i>Cancelaciones y devoluciones</a>
         <button type="button" @click="abrirProductos(true)" @disabled(!$cajaPropiaAbierta) class="inline-flex items-center px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed" title="{{ $cajaPropiaAbierta ? 'Registrar venta rápida' : 'Primero debes abrir tu caja' }}">
             <i class="fas fa-bolt mr-2"></i> Venta rápida
         </button>
@@ -34,6 +35,7 @@
                 <option value="producto" @selected(request('tipo_venta')=='producto')>Producto</option>
                 <option value="membresia" @selected(request('tipo_venta')=='membresia')>Membresía</option>
                 <option value="rapida" @selected(request('tipo_venta')=='rapida')>Rápida</option>
+                <option value="evento" @selected(request('tipo_venta')=='evento')>Evento</option>
             </select>
             <select name="estado_pago" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <option value="">Todos los pagos</option>
@@ -68,7 +70,7 @@
                     @forelse($ventas as $venta)
                     <tr class="hover:bg-gray-50">
                         <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">{{ $venta->created_at->format('d/m/Y H:i') }}</td>
-                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{{ $venta->alumno->nombreCompleto ?? 'Venta rápida' }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{{ $venta->cliente_nombre }}</td>
                         <td class="px-4 py-3 whitespace-nowrap text-center">
                             <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">{{ ucfirst($venta->tipo_venta) }}</span>
                         </td>
@@ -81,6 +83,8 @@
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">Reservada</span>
                             @elseif($venta->estado_venta === 'reserva_vencida')
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Reserva vencida</span>
+                            @elseif($venta->estado_venta === 'anulado')
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Anulada</span>
                             @else
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">Incompleta</span>
                             @endif
@@ -496,6 +500,12 @@ function ventasApp() {
             this.errorBusquedaAlumno = '';
         },
         seleccionarAlumno(alumno) {
+            if (alumno.autorizacion_pendiente) {
+                this.alumno = null;
+                this.resultados = [];
+                this.errorBusquedaAlumno = 'Menor pendiente de autorización. Abre su ficha y verifica el documento firmado del apoderado antes de vender.';
+                return;
+            }
             this.alumno = alumno;
             this.busquedaAlumno = String(alumno.alum_numDoc);
             this.resultados = [];

@@ -177,7 +177,10 @@ class ReporteMensualTest extends TestCase
         foreach (['Código', 'Nombres', 'Plan', 'Vencimiento'] as $encabezado) {
             $this->assertStringContainsString($encabezado, $html);
         }
-        $this->assertStringNotContainsString('Teléfono', $html);
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+        $headers = (new \DOMXPath($dom))->query('//table/thead/tr/th');
+        $this->assertNotContains('Teléfono', array_map(fn ($th) => trim($th->textContent), iterator_to_array($headers)));
 
         $respuesta = $this->actingAs($this->local)->get(route('alumnos.reporte.exportar', $this->params()));
         $respuesta->assertOk();
@@ -198,5 +201,77 @@ class ReporteMensualTest extends TestCase
         $this->assertSame(['Código', 'Nombres', 'Plan', 'Vencimiento'], $export->headings());
         $this->assertCount(1, $export->collection());
         $this->assertCount(4, $export->collection()->first());
+    }
+
+    public function test_local_descarga_pdf_y_excel_desde_la_vista_previa_sin_ampliar_su_alcance(): void
+    {
+        $this->membresia($this->local, '2026-05-01', '2026-05-31');
+        $this->membresia($this->admin, '2026-05-01', '2026-05-31');
+        $response = $this->actingAs($this->local)->get(route('alumnos.reporte', $this->params()))->assertOk();
+        $id = $response->viewData('preview');
+        $this->assertCount(1, session('report_previews.'.$id.'.rows'));
+        foreach (['pdf', 'excel'] as $formato) {
+            $this->get(route('reportes.preview.download', ['preview' => $id, 'formato' => $formato]))->assertOk();
+        }
+        $this->local->syncRoles(['Asistencia']);
+        $this->get(route('reportes.preview.download', ['preview' => $id, 'formato' => 'pdf']))->assertForbidden();
+    }
+
+    public function test_mes_anio_y_rango_distinguen_registros_vigencias_y_vencimientos(): void
+    {
+        $enero = $this->membresia($this->local, '2025-12-20', '2026-01-10');
+        $enero->alumno->update(['created_at' => '2026-01-10 23:59:59']);
+        $junio = $this->membresia($this->local, '2026-05-01', '2026-07-01');
+        $junio->alumno->update(['created_at' => '2026-06-10 12:00:00']);
+        Alumno::factory()->create(['fksede' => $this->sede->id_sede, 'fkuser' => $this->local->id, 'created_at' => '2026-12-31 23:59:59']);
+        Alumno::factory()->create(['fksede' => $this->sede->id_sede, 'fkuser' => $this->local->id, 'created_at' => '2025-12-31 00:00:00']);
+
+        $casos = [
+            [['periodo' => 'mes', 'mes' => 6, 'anio' => 2026], ['registrados' => 1, 'todos' => 1, 'vencen' => 0]],
+            [['periodo' => 'anio', 'anio' => 2026], ['registrados' => 3, 'todos' => 2, 'vencen' => 2]],
+            [['periodo' => 'rango', 'fecha_inicio' => '2025-12-31', 'fecha_fin' => '2026-01-10'], ['registrados' => 2, 'todos' => 1, 'vencen' => 1]],
+        ];
+        foreach ($casos as [$periodo, $alcances]) {
+            foreach ($alcances as $alcance => $cantidad) {
+                $params = array_merge($periodo, ['alcance' => $alcance, 'columnas' => ['codigo']]);
+                $response = $this->actingAs($this->local)->get(route('alumnos.reporte', $params))->assertOk();
+                $this->assertSame($cantidad, $response->viewData('registros')->total(), json_encode($params));
+                $this->assertCount($cantidad, session('report_previews.'.$response->viewData('preview').'.rows'));
+            }
+        }
+    }
+
+    public function test_registrados_no_duplica_alumnos_y_rechaza_columnas_de_membresia(): void
+    {
+        $m = $this->membresia($this->local, '2026-01-01', '2026-06-01');
+        $m->alumno->update(['created_at' => '2026-05-05']);
+        MembresiaAlumno::create(['fkalumno' => $m->fkalumno, 'fkmem' => $this->plan->id_mem, 'fecha_inicio' => '2026-06-02', 'fecha_fin' => '2026-07-01', 'precio_vendido' => 50, 'estado' => 'activa']);
+        $params = ['periodo' => 'anio', 'anio' => 2026, 'alcance' => 'registrados', 'columnas' => ['codigo', 'fecha_registro']];
+        $r = $this->actingAs($this->local)->get(route('alumnos.reporte', $params))->assertOk();
+        $this->assertSame(1, $r->viewData('registros')->total());
+        foreach (['pdf', 'excel'] as $formato) {
+            $this->get(route('reportes.preview.download', ['preview' => $r->viewData('preview'), 'formato' => $formato]))->assertOk();
+        }
+        $this->get(route('alumnos.reporte', array_merge($params, ['columnas' => ['plan']])))->assertSessionHasErrors('columnas.0');
+    }
+
+    public function test_rangos_invalidos_y_periodos_incompletos_son_rechazados(): void
+    {
+        $params = ['periodo' => 'rango', 'alcance' => 'registrados', 'columnas' => ['codigo']];
+        $this->actingAs($this->admin)->get(route('alumnos.reporte', $params))->assertSessionHasErrors(['fecha_inicio', 'fecha_fin']);
+        $this->get(route('alumnos.reporte', array_merge($params, ['fecha_inicio' => '2026-06-20', 'fecha_fin' => '2026-06-01'])))->assertSessionHasErrors('fecha_fin');
+        $this->get(route('alumnos.reporte', array_merge($params, ['periodo' => 'anio'])))->assertSessionHasErrors('anio');
+    }
+
+    public function test_registrados_mantiene_el_alcance_del_empleado_y_los_filtros_del_admin(): void
+    {
+        foreach ([$this->local, $this->admin] as $usuario) {
+            Alumno::factory()->create(['fksede' => $this->sede->id_sede, 'fkuser' => $usuario->id, 'created_at' => '2026-05-10']);
+        }
+        $params = ['periodo' => 'anio', 'anio' => 2026, 'alcance' => 'registrados', 'columnas' => ['codigo'], 'registrador' => $this->admin->id];
+        $r = $this->actingAs($this->local)->get(route('alumnos.reporte', $params))->assertOk();
+        $this->assertSame(1, $r->viewData('registros')->total());
+        $r = $this->actingAs($this->admin)->get(route('alumnos.reporte', $params))->assertOk();
+        $this->assertSame(1, $r->viewData('registros')->total());
     }
 }

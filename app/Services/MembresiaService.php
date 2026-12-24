@@ -35,6 +35,7 @@ class MembresiaService
         }
 
         return DB::transaction(function () use ($alumnoId, $membresiaId, $modalidad, $fechaInicio, $fechaFin, $ventaId) {
+            app(GuardianService::class)->exigirAutorizacion($alumnoId);
             $membresia = Membresia::findOrFail($membresiaId);
 
             $tieneRangoFijo = $membresia->fecha_inicio_fija && $membresia->fecha_fin_fija;

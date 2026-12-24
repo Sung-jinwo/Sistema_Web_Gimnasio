@@ -150,6 +150,7 @@ class MembresiaController extends Controller
         }
 
         DB::transaction(function () use ($destino, $membresiaAlumno) {
+            app(\App\Services\GuardianService::class)->exigirAutorizacion($destino->id_alumno);
             $anteriores = $membresiaAlumno->toArray();
 
             $membresiaAlumno->update(['estado' => 'cancelada']);

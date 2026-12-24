@@ -42,6 +42,7 @@
                     <option value="producto" {{ ($filtros['tipo_venta'] ?? '') === 'producto' ? 'selected' : '' }}>Producto</option>
                     <option value="membresia" {{ ($filtros['tipo_venta'] ?? '') === 'membresia' ? 'selected' : '' }}>Membresía</option>
                     <option value="rapida" {{ ($filtros['tipo_venta'] ?? '') === 'rapida' ? 'selected' : '' }}>Rápida</option>
+                    <option value="evento" {{ ($filtros['tipo_venta'] ?? '') === 'evento' ? 'selected' : '' }}>Evento</option>
                 </select>
             </div>
             <div class="flex items-end">
@@ -76,8 +77,8 @@
                     <tr>
                         <th data-card-prioritario class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tipo</th>
-                        <th data-card-prioritario class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Alumno</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Producto</th>
+                        <th data-card-prioritario class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cliente</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Concepto</th>
                         <th data-card-oculto class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Método</th>
                         <th data-card-prioritario class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total</th>
                         <th data-card-prioritario class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Estado</th>
@@ -92,12 +93,14 @@
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">Rápida</span>
                             @elseif($venta->tipo_venta === 'producto')
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">Producto</span>
+                            @elseif($venta->tipo_venta === 'evento')
+                                <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">Evento</span>
                             @else
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-pink-100 text-pink-800">Membresía</span>
                             @endif
                         </td>
-                        <td class="px-4 py-3 text-sm text-gray-900">{{ $venta->alumno->nombreCompleto ?? 'Venta rápida' }}</td>
-                        <td class="px-4 py-3 text-sm text-gray-700">{{ $venta->producto->prod_nombre ?? '-' }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-900">{{ $venta->cliente_nombre }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-700">{{ $venta->tipo_venta === 'evento' ? $venta->concepto_descripcion : ($venta->producto->prod_nombre ?? '-') }}</td>
                         <td class="px-4 py-3 text-sm text-gray-700">{{ $venta->metodo->metod_nombre ?? '-' }}</td>
                         <td class="px-4 py-3 text-sm font-semibold text-gray-900 text-right">S/ {{ number_format($venta->venta_total, 2) }}</td>
                         <td class="px-4 py-3 text-center">

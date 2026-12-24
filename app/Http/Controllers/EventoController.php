@@ -7,10 +7,19 @@ use App\Models\Evento;
 use App\Models\EventoInscripcion;
 use App\Models\MetodoPago;
 use App\Models\Sede;
+use App\Services\CashClosingService;
+use App\Services\EventoService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class EventoController extends Controller
 {
+    public function __construct(
+        private readonly EventoService $eventoService,
+        private readonly CashClosingService $cashClosingService,
+    ) {}
+
     public function index(Request $request)
     {
 
@@ -19,7 +28,7 @@ class EventoController extends Controller
 
         $query = Evento::with(['sede', 'creador'])
             ->withCount(['inscripciones as pagados_count' => fn ($q) => $q->where('insc_estado_pago', 'completo'),
-                         'inscripciones as asistieron_count' => fn ($q) => $q->where('insc_asistio', true)]);
+                'inscripciones as asistieron_count' => fn ($q) => $q->where('insc_asistio', true)]);
 
         if ($estado === 'A' || $estado === 'I') {
             $query->where('event_estado', $estado);
@@ -112,11 +121,19 @@ class EventoController extends Controller
     public function show(Evento $evento)
     {
 
-        $evento->load(['sede', 'creador', 'inscripciones.alumno', 'inscripciones.metodo', 'inscripciones.registrador']);
+        $evento->load([
+            'sede', 'creador',
+            'inscripciones.alumno', 'inscripciones.metodo', 'inscripciones.registrador', 'inscripciones.venta.caja',
+        ]);
+        $evento->loadCount([
+            'inscripciones as pagados_count' => fn ($q) => $q->where('insc_estado_pago', 'completo'),
+            'inscripciones as asistieron_count' => fn ($q) => $q->where('insc_asistio', true),
+        ]);
         $metodos = MetodoPago::orderBy('metod_nombre')->get();
         $alumnos = Alumno::where('alum_estado', true)->orderBy('alum_nombre')->get();
+        $cajaAbierta = (bool) $this->cashClosingService->cajaOperativaDe(auth()->id());
 
-        return view('eventos.show', compact('evento', 'metodos', 'alumnos'));
+        return view('eventos.show', compact('evento', 'metodos', 'alumnos', 'cajaAbierta'));
     }
 
     public function update(Request $request, Evento $evento)
@@ -147,7 +164,11 @@ class EventoController extends Controller
 
     public function destroy(Evento $evento)
     {
-        $evento->delete();
+        try {
+            $this->eventoService->eliminarEvento($evento);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
 
         return redirect()->route('eventos.index')->with('success', 'Evento eliminado.');
     }
@@ -167,31 +188,32 @@ class EventoController extends Controller
             'fkmetodo' => 'nullable|exists:metodos_pago,id_metod',
         ]);
 
-        if (empty($data['fkalum']) && empty($data['insc_nombre'])) {
-            return back()->withErrors(['insc_nombre' => 'Indique un alumno o un nombre.'])->withInput();
-        }
-
-        if ($evento->event_cupo && $evento->inscripciones()->count() >= $evento->event_cupo) {
-            return back()->withErrors(['cupo' => 'Se alcanzó el cupo del evento.'])->withInput();
-        }
-
-        EventoInscripcion::create([
-            'fk_evento' => $evento->id_evento,
-            'fkalum' => $data['fkalum'] ?? null,
-            'insc_nombre' => $data['insc_nombre'] ?? null,
-            'insc_telefono' => $data['insc_telefono'] ?? null,
-            'insc_monto' => $data['insc_monto'],
-            'insc_estado_pago' => $data['insc_estado_pago'],
-            'fkmetodo' => $data['fkmetodo'] ?? null,
-            'insc_asistio' => false,
-            'fkuser' => auth()->id(),
-        ]);
+        $this->eventoService->inscribir($evento, $data, auth()->id());
 
         return back()->with('success', 'Inscripción registrada.');
     }
 
+    public function registrarPago(Request $request, EventoInscripcion $inscripcion)
+    {
+        $data = $request->validate([
+            'monto' => ['required', 'numeric', 'min:0.01'],
+            'fkmetodo' => ['required', 'exists:metodos_pago,id_metod'],
+            'fecha_abono' => ['nullable', 'date', 'before_or_equal:today'],
+            'num_comprobante' => ['nullable', 'string', 'max:50'],
+            'observacion' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $this->eventoService->registrarPago($inscripcion, $data, auth()->id());
+
+        return back()->with('success', 'Pago registrado. La inscripción quedó actualizada.');
+    }
+
     public function marcarAsistencia(EventoInscripcion $inscripcion)
     {
+        if ($inscripcion->cancelada) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['inscripcion' => 'La inscripción está cancelada.']);
+        }
+        app(\App\Services\GuardianService::class)->exigirAutorizacion($inscripcion->fkalum);
         $nuevo = ! (bool) $inscripcion->insc_asistio;
         $inscripcion->update([
             'insc_asistio' => $nuevo,
@@ -211,7 +233,11 @@ class EventoController extends Controller
 
     public function eliminarInscripcion(EventoInscripcion $inscripcion)
     {
-        $inscripcion->delete();
+        try {
+            $this->eventoService->eliminarInscripcion($inscripcion);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
 
         return back()->with('success', 'Inscripción eliminada.');
     }
@@ -234,15 +260,18 @@ class EventoController extends Controller
 
         $creados = 0;
         $omitidos = 0;
+        $errores = [];
 
         foreach ($data['eventos'] as $eventoId) {
             $evento = Evento::find($eventoId);
             if (! $evento || $evento->event_estado !== 'A') {
                 $omitidos++;
+
                 continue;
             }
             if ($evento->event_cupo && $evento->inscripciones()->count() >= $evento->event_cupo) {
                 $omitidos++;
+
                 continue;
             }
             if ($alumno) {
@@ -251,29 +280,70 @@ class EventoController extends Controller
                     ->exists();
                 if ($yaInscrito) {
                     $omitidos++;
+
                     continue;
                 }
             }
 
-            EventoInscripcion::create([
-                'fk_evento' => $evento->id_evento,
-                'fkalum' => $alumno?->id_alumno,
-                'insc_nombre' => $nombre,
-                'insc_telefono' => $telefono,
-                'insc_monto' => $evento->event_precio,
-                'insc_estado_pago' => $data['insc_estado_pago'],
-                'fkmetodo' => $data['fkmetodo'] ?? null,
-                'insc_asistio' => false,
-                'fkuser' => auth()->id(),
-            ]);
-            $creados++;
+            try {
+                $this->eventoService->inscribir($evento, [
+                    'fkalum' => $alumno?->id_alumno,
+                    'insc_nombre' => $nombre,
+                    'insc_telefono' => $telefono,
+                    'insc_monto' => $evento->event_precio,
+                    'insc_estado_pago' => $data['insc_estado_pago'],
+                    'fkmetodo' => $data['fkmetodo'] ?? null,
+                ], auth()->id());
+                $creados++;
+            } catch (ValidationException $e) {
+                $errores[] = $evento->event_nombre.': '.collect($e->errors())->flatten()->first();
+            }
+        }
+
+        if ($creados === 0 && ! empty($errores)) {
+            return back()->withErrors($errores)->withInput();
         }
 
         $msg = "Se inscribieron {$creados} evento(s).";
         if ($omitidos > 0) {
             $msg .= " {$omitidos} omitido(s) (ya inscrito, cupo lleno o inactivo).";
         }
+        if (! empty($errores)) {
+            $msg .= ' No se pudo inscribir en: '.implode(' | ', array_slice($errores, 0, 3));
+        }
 
         return back()->with('success', $msg);
+    }
+
+    public function listaPdf(Request $request, Evento $evento)
+    {
+        $soloPagados = $request->boolean('solo_pagados');
+        $tipo = $request->input('tipo') === 'alumnos' ? 'alumnos' : 'todos';
+
+        $evento->load(['sede', 'inscripciones.alumno', 'inscripciones.metodo', 'inscripciones.venta']);
+
+        $inscripciones = $evento->inscripciones
+            ->when($soloPagados, fn ($coleccion) => $coleccion->where('insc_estado_pago', 'completo'))
+            ->when($tipo === 'alumnos', fn ($coleccion) => $coleccion->whereNotNull('fkalum'))
+            ->sortBy(fn ($inscripcion) => mb_strtolower($inscripcion->nombre_asistente))
+            ->values();
+
+        $pdf = Pdf::loadView('eventos.pdf.lista', compact('evento', 'inscripciones', 'soloPagados', 'tipo'));
+        $filename = 'lista_asistencia_'.$evento->id_evento.'_'.date('Y-m-d').'.pdf';
+
+        if ($request->boolean('preview')) {
+            return response()->stream(function () use ($pdf) {
+                echo $pdf->output();
+            }, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$filename.'"',
+                'X-Frame-Options' => 'SAMEORIGIN',
+                'Content-Security-Policy' => "frame-ancestors 'self'",
+            ]);
+        }
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, $filename, ['Content-Type' => 'application/pdf']);
     }
 }

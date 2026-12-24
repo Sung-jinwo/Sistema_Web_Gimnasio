@@ -68,6 +68,16 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/alumnos-reporte-mensual/exportar', [ReporteAlumnoController::class, 'exportar'])->name('alumnos.reporte.exportar');
     });
 
+    Route::post('/alumnos/{alumno}/autorizacion', [\App\Http\Controllers\GuardianController::class, 'authorizeGuardian'])->middleware('permission:alumnos.editar')->name('alumnos.autorizacion');
+    Route::delete('/alumnos/{alumno}/autorizacion', [\App\Http\Controllers\GuardianController::class, 'revoke'])->middleware('permission:alumnos.editar')->name('alumnos.autorizacion.revocar');
+    Route::get('/alumnos/{alumno}/autorizacion/documento', [\App\Http\Controllers\GuardianController::class, 'document'])->middleware('permission:alumnos.editar')->name('alumnos.autorizacion.documento');
+    Route::middleware('permission:ventas.ver')->group(function () {
+        Route::get('/cancelaciones', [\App\Http\Controllers\CancellationController::class, 'index'])->name('cancelaciones.index');
+        Route::post('/cancelaciones', [\App\Http\Controllers\CancellationController::class, 'store'])->name('cancelaciones.store');
+        Route::post('/cancelaciones/{solicitud}/revisar', [\App\Http\Controllers\CancellationController::class, 'review'])->name('cancelaciones.revisar');
+        Route::post('/cancelaciones/{solicitud}/devolver', [\App\Http\Controllers\CancellationController::class, 'refund'])->name('cancelaciones.devolver');
+    });
+
     Route::get('/asistencias', [AsistenciaController::class, 'index'])
         ->middleware('permission:asistencias.ver')->name('asistencias.index');
     Route::post('/asistencias', [AsistenciaController::class, 'store'])
@@ -177,6 +187,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['permission:eventos.ver'])->group(function () {
         Route::get('/eventos', [EventoController::class, 'index'])->name('eventos.index');
+        Route::get('/eventos/{evento}/lista-pdf', [EventoController::class, 'listaPdf'])->name('eventos.lista-pdf');
         Route::get('/eventos/{evento}', [EventoController::class, 'show'])->name('eventos.show');
     });
     Route::middleware(['permission:eventos.crear'])->group(function () {
@@ -184,6 +195,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/eventos/inscribir-masivo', [EventoController::class, 'inscribirMasivo'])->name('eventos.inscribir-masivo');
         Route::post('/eventos/{evento}/inscripciones', [EventoController::class, 'inscribir'])->name('eventos.inscribir');
         Route::post('/evento-inscripciones/{inscripcion}/asistencia', [EventoController::class, 'marcarAsistencia'])->name('evento-inscripciones.asistencia');
+        Route::post('/evento-inscripciones/{inscripcion}/pago', [EventoController::class, 'registrarPago'])->name('evento-inscripciones.pago');
     });
     Route::middleware(['permission:eventos.editar'])->group(function () {
         Route::match(['put', 'patch'], '/eventos/{evento}', [EventoController::class, 'update'])->name('eventos.update');
@@ -193,6 +205,8 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/eventos/{evento}', [EventoController::class, 'destroy'])->name('eventos.destroy');
         Route::delete('/evento-inscripciones/{inscripcion}', [EventoController::class, 'eliminarInscripcion'])->name('evento-inscripciones.destroy');
     });
+
+    Route::get('/reportes-vista/{preview}/descargar', [\App\Http\Controllers\ReportPreviewController::class, 'download'])->name('reportes.preview.download');
 
     Route::middleware(['permission:reportes.ver'])->group(function () {
         Route::get('/reportes', [ReportController::class, 'index'])->name('reportes.index');

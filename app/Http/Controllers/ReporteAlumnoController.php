@@ -22,17 +22,25 @@ class ReporteAlumnoController extends Controller
         $this->authorize('reportar', Alumno::class);
 
         $filtros = $this->reportes->validar($request->all());
+        $tituloReporte = ReporteMensualService::ALCANCES[$filtros['alcance']];
+        $periodoTexto = \Carbon\Carbon::parse($filtros['fecha_inicio'])->format('d/m/Y').' al '.\Carbon\Carbon::parse($filtros['fecha_fin'])->format('d/m/Y');
         $query = $this->reportes->construirQuery(auth()->user(), $filtros);
-        $registros = $query->paginate(15)->withQueryString();
-
-        $filas = $registros->getCollection()
-            ->map(fn ($m) => $this->reportes->mapearFila($m, $filtros['columnas']));
-
-        $registros->setCollection($filas);
+        $todos = $query->get()->map(fn ($m) => $this->reportes->mapearFila($m, $filtros['columnas']));
+        $preview = app(\App\Services\ReportPreviewService::class)->store(
+            $tituloReporte.' · '.$periodoTexto, $this->reportes->encabezados($filtros['columnas']),
+            $todos->map(fn ($fila) => array_values($fila))->all(), 'alumnos'
+        );
+        $pagina = max(1, (int) $request->input('page', 1));
+        $registros = new \Illuminate\Pagination\LengthAwarePaginator($todos->forPage($pagina, 15)->values(), $todos->count(), 15, $pagina, ['path' => $request->url(), 'query' => $request->query()]);
 
         return view('alumnos.reporte', [
             'registros' => $registros,
+            'preview' => $preview,
+            'tituloReporte' => $tituloReporte,
+            'periodoTexto' => $periodoTexto,
             'filtros' => $filtros,
+            'reporteColumnas' => ReporteMensualService::columnas(),
+            'reporteAnios' => $this->reportes->aniosDisponibles(),
             'encabezados' => $this->reportes->encabezados($filtros['columnas']),
             'esAdmin' => auth()->user()->hasRole('Administrador'),
             'sedes' => auth()->user()->hasRole('Administrador')
@@ -57,7 +65,9 @@ class ReporteAlumnoController extends Controller
             ->map(fn ($m) => array_values($this->reportes->mapearFila($m, $filtros['columnas'])))
             ->all();
 
-        $nombre = sprintf('reporte_mensual_alumnos_%04d-%02d.xlsx', $filtros['anio'], $filtros['mes']);
+        $nombre = $filtros['periodo'] === 'mes'
+            ? sprintf('reporte_mensual_alumnos_%04d-%02d.xlsx', $filtros['anio'], $filtros['mes'])
+            : 'reporte_alumnos_'.$filtros['fecha_inicio'].'_'.$filtros['fecha_fin'].'.xlsx';
 
         return Excel::download(
             new ReporteMensualExport($filas, $this->reportes->encabezados($filtros['columnas'])),

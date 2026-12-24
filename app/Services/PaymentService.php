@@ -4,8 +4,9 @@ namespace App\Services;
 
 use App\Models\Abono;
 use App\Models\Caja;
-use App\Models\MetodoPago;
 use App\Models\Cuota;
+use App\Models\EventoInscripcion;
+use App\Models\MetodoPago;
 use App\Models\Pago;
 use App\Models\Venta;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ class PaymentService
 
     public function registrarCobroInicial(Venta $venta, array $cobros, array $datos = []): void
     {
+        app(GuardianService::class)->exigirAutorizacion($venta->fkalum);
         foreach ($cobros as $indice => $cobro) {
             $monto = (float) $cobro['monto'];
             if ($monto <= 0) {
@@ -63,6 +65,7 @@ class PaymentService
     {
         return DB::transaction(function () use ($ventaId, $datos) {
             $venta = Venta::lockForUpdate()->findOrFail($ventaId);
+            app(GuardianService::class)->exigirAutorizacion($venta->fkalum);
             $caja = Caja::lockForUpdate()->find($datos['fkcaja'] ?? null);
             if (! $caja || $caja->estado !== 'abierta' || ! $caja->fecha_operativa?->isSameDay(\App\Services\CashClosingService::fechaOperativaActual())) {
                 throw ValidationException::withMessages(['caja' => 'La caja ya no está disponible para registrar el abono.']);
@@ -123,6 +126,16 @@ class PaymentService
                 'pagada_at' => $saldo <= 0 ? ($datos['fecha_abono'] ?? now()) : null,
                 'estado_venta' => $saldo <= 0 && $venta->tipo_venta === 'producto' ? 'completado' : $venta->estado_venta,
             ]);
+
+            if ($venta->tipo_venta === 'evento') {
+                $inscripcion = EventoInscripcion::where('fkventa', $venta->id_venta)->first();
+                if ($inscripcion) {
+                    $inscripcion->update([
+                        'fkmetodo' => $datos['fkmetodo'] ?? $inscripcion->fkmetodo,
+                        'insc_estado_pago' => $saldo <= 0 ? 'completo' : 'pendiente',
+                    ]);
+                }
+            }
 
             if ($saldo <= 0) {
                 $this->commissionService->habilitarComisionPorCobroFinal(

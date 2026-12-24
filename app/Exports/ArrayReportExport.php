@@ -3,11 +3,13 @@
 namespace App\Exports;
 
 use Maatwebsite\Excel\Concerns\FromArray;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ArrayReportExport implements FromArray, WithHeadings, WithStyles
+class ArrayReportExport implements FromArray, ShouldAutoSize, WithHeadings, WithStrictNullComparison, WithStyles
 {
     public function __construct(
         protected array $headings,

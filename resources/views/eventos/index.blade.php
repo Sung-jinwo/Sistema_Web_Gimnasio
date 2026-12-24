@@ -7,6 +7,8 @@
 <div class="w-full space-y-5" x-data="{
     showCreateModal: {{ $errors->any() ? 'true' : 'false' }},
     showMasivoModal: false,
+    masivoEstadoPago: 'completo',
+    masivoMetodo: '',
     dniBusqueda: '',
     nombreAsistente: '',
     telefonoAsistente: '',
@@ -275,19 +277,20 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Estado de pago *</label>
-                    <select name="insc_estado_pago" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <select name="insc_estado_pago" x-model="masivoEstadoPago" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                         <option value="completo">Pagado</option>
                         <option value="pendiente">Pendiente</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Método de pago</label>
-                    <select name="fkmetodo" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Método de pago <span class="text-red-500" x-show="masivoEstadoPago === 'completo'">*</span></label>
+                    <select name="fkmetodo" x-model="masivoMetodo" :required="masivoEstadoPago === 'completo'" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                         <option value="">—</option>
                         @foreach($metodos as $metodo)
                             <option value="{{ $metodo->id_metod }}">{{ $metodo->metod_nombre }}</option>
                         @endforeach
                     </select>
+                    <p class="text-xs text-gray-500 mt-1" x-show="masivoEstadoPago === 'pendiente'">Las inscripciones pendientes se registrarán en Cobranza.</p>
                 </div>
             </div>
             <div class="flex flex-col sm:flex-row gap-3 pt-4">

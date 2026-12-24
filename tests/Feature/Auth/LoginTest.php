@@ -99,4 +99,49 @@ class LoginTest extends TestCase
 
         $response->assertStatus(429);
     }
+
+    public function test_expired_login_returns_to_a_fresh_form_and_preserves_only_email(): void
+    {
+        // Activa la comprobación CSRF real, omitida normalmente durante los tests.
+        $this->app['env'] = 'local';
+        $user = User::factory()->create(['password' => bcrypt('password123')]);
+
+        $this->post('/login', [
+            '_token' => 'token-anterior',
+            'email' => $user->email,
+            'password' => 'password123',
+            'remember' => 'on',
+        ])->assertRedirect('/login')
+            ->assertSessionHas('error', 'Tu sesión expiró. Vuelve a ingresar.')
+            ->assertSessionHas('_old_input', ['email' => $user->email]);
+
+        $this->assertGuest();
+        $this->get('/login')->assertOk()->assertSee('Tu sesión expiró. Vuelve a ingresar.');
+
+        $this->post('/login', [
+            '_token' => session()->token(),
+            'email' => $user->email,
+            'password' => 'password123',
+        ])->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_expired_json_request_keeps_419_without_redirect_or_flashing_credentials(): void
+    {
+        $this->app['env'] = 'local';
+
+        $this->postJson('/login', ['_token' => 'token-anterior', 'password' => 'secreto'])
+            ->assertStatus(419)
+            ->assertSessionMissing('_old_input');
+        $this->assertGuest();
+    }
+
+    public function test_expired_non_login_form_does_not_preserve_its_data(): void
+    {
+        $this->app['env'] = 'local';
+
+        $this->post('/logout', ['_token' => 'token-anterior', 'email' => 'otro@example.com'])
+            ->assertRedirect('/login')
+            ->assertSessionHas('_old_input', []);
+    }
 }

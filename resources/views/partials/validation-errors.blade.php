@@ -10,6 +10,7 @@
     </div>
 @endif
 
+@unless($soloErrores ?? false)
 @if(session('success'))
     <script>
         document.addEventListener('alpine:initialized', () => {
@@ -41,3 +42,4 @@
         });
     </script>
 @endif
+@endunless

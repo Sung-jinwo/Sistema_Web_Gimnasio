@@ -13,7 +13,16 @@ class ReportService
 {
     public function reporteVentas(?string $fechaInicio, ?string $fechaFin, ?int $sedeId, ?int $empleadoId, ?string $tipoVenta)
     {
-        $query = Venta::with(['alumno', 'user', 'sede', 'producto', 'metodo']);
+        $query = Venta::with([
+            'alumno',
+            'user',
+            'sede',
+            'producto',
+            'metodo',
+            'membresiaAlumno.membresia',
+            'eventoInscripcion.alumno',
+            'eventoInscripcion.evento',
+        ]);
 
         if ($fechaInicio) {
             $query->whereDate('created_at', '>=', $fechaInicio);

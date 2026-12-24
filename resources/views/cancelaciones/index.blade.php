@@ -1,0 +1,44 @@
+@extends('layouts.app')
+@section('page-title', 'Cancelaciones y devoluciones')
+@section('page-subtitle', 'Solicitudes, aprobación y entrega de dinero')
+@section('content')
+<div class="space-y-4" x-data="{ solicitar: {{ old('_accion') === 'solicitar' || (!old('_accion') && request('venta')) ? 'true' : 'false' }}, revisar: {{ old('_accion') === 'revisar' ? 'true' : 'false' }}, devolver: {{ old('_accion') === 'devolver' ? 'true' : 'false' }}, solicitud: @js(old('solicitud_id', '')), importe: @js(old('monto_aprobado', '0')), decision: @js(old('decision', 'aprobar')) }">
+    <div class="flex flex-wrap justify-between gap-3"><x-back-link :href="route('ventas.index')">Ventas</x-back-link><button type="button" @click="solicitar = true" class="min-h-[44px] px-4 py-2 bg-pink-600 text-white rounded-lg">Solicitar cancelación</button></div>
+    <p class="text-sm text-gray-600">Solicitar no devuelve dinero. El administrador revisa, cancela el servicio y autoriza un importe; la entrega se registra por separado.</p>
+    <div class="bg-white shadow-sm rounded-lg overflow-x-auto"><table class="min-w-full divide-y divide-gray-200"><thead class="bg-gray-50"><tr>@foreach(['Venta / cliente', 'Motivo', 'Solicitado', 'Aprobado', 'Estado', 'Devolución', 'Acciones'] as $label)<th class="px-4 py-3 text-left text-xs text-gray-600">{{ $label }}</th>@endforeach</tr></thead><tbody class="divide-y divide-gray-100">
+        @forelse($solicitudes as $s)<tr><td class="px-4 py-3 text-sm">#{{ $s->fkventa }} · {{ $s->venta->cliente_nombre }}</td><td class="px-4 py-3 text-sm max-w-xs break-words">{{ $s->motivo }}@if($s->observacion_revision)<p class="text-xs text-gray-500 mt-1">Revisión: {{ $s->observacion_revision }}</p>@endif @if($s->comision_por_regularizar > 0)<p class="text-xs text-red-700 mt-1">Comisión ya pagada por regularizar: S/ {{ number_format($s->comision_por_regularizar, 2) }}. No se descontó automáticamente al empleado.</p>@endif</td><td class="px-4 py-3 text-sm">S/ {{ $s->monto_solicitado }}</td><td class="px-4 py-3 text-sm">S/ {{ $s->monto_aprobado }}</td><td class="px-4 py-3 text-sm">{{ ucfirst($s->estado) }}</td><td class="px-4 py-3 text-sm">{{ $s->devolucion ? 'Entregada: S/ '.$s->devolucion->monto.' · '.$s->devolucion->referencia : ($s->estado === 'aprobada' && $s->monto_aprobado > 0 ? 'Pendiente de entrega' : 'Sin devolución') }}</td><td class="px-4 py-3">
+            @if(auth()->user()->hasRole('Administrador'))
+            @if($s->estado === 'pendiente')<button type="button" @click="solicitud = '{{ $s->id_solicitud }}'; importe = '{{ $s->monto_solicitado }}'; revisar = true" class="min-h-[44px] px-3 py-2 text-pink-700 border rounded-lg text-sm">Revisar</button>@endif
+            @if($s->estado === 'aprobada' && $s->monto_aprobado > 0 && !$s->devolucion)<button type="button" @click="solicitud = '{{ $s->id_solicitud }}'; devolver = true" class="min-h-[44px] px-3 py-2 text-green-700 border rounded-lg text-sm">Registrar entrega</button>@endif
+            @endif
+        </td></tr>@empty<tr><td colspan="7" class="p-8 text-center text-sm text-gray-500">Sin solicitudes.</td></tr>@endforelse
+    </tbody></table></div>{{ $solicitudes->links() }}
+    <x-modal-form show="solicitar" title="Solicitar cancelación" size="lg" headerColor="pink"><form method="POST" action="{{ route('cancelaciones.store') }}" class="space-y-4">@csrf<input type="hidden" name="_accion" value="solicitar">
+        @include('partials.validation-errors', ['soloErrores' => true])
+        <label class="block text-sm">Venta<select name="fkventa" required class="block mt-1 min-h-[44px] border rounded-lg w-full px-3"><option value="">Selecciona una venta</option>@foreach($ventas as $venta)<option value="{{ $venta->id_venta }}" @selected(old('fkventa', request('venta')) == $venta->id_venta)>#{{ $venta->id_venta }} · {{ $venta->cliente_nombre }} · Cobrado S/ {{ number_format($venta->cobrado + $venta->recargo_cobrado, 2) }}</option>@endforeach</select></label>
+        <label class="block text-sm">Motivo<textarea name="motivo" required maxlength="500" class="block w-full border rounded-lg p-3 mt-1">{{ old('motivo') }}</textarea></label>
+        <label class="block text-sm">Devolución solicitada (S/)<input name="monto_solicitado" type="number" min="0" step="0.01" value="{{ old('monto_solicitado', 0) }}" required class="block mt-1 min-h-[44px] border rounded-lg w-full px-3"></label>
+        <p class="text-xs text-gray-500">Introduce 0 para solicitar solo cancelación. Los importes se revisan, no se descuentan de caja al solicitar.</p>
+        <div class="flex flex-col sm:flex-row gap-3 pt-4"><button type="button" @click="solicitar = false" class="flex-1 min-h-[44px] border rounded-lg">Cancelar</button><button class="flex-1 min-h-[44px] bg-pink-600 text-white rounded-lg">Enviar solicitud</button></div>
+    </form></x-modal-form>
+    @if(auth()->user()->hasRole('Administrador'))
+    <x-modal-form show="revisar" title="Revisar solicitud" size="lg" headerColor="pink"><form method="POST" :action="'/cancelaciones/' + solicitud + '/revisar'" class="space-y-4">@csrf<input type="hidden" name="_accion" value="revisar"><input type="hidden" name="solicitud_id" :value="solicitud">
+        @include('partials.validation-errors', ['soloErrores' => true])
+        <label class="block text-sm">Decisión<select name="decision" x-model="decision" required class="block min-h-[44px] border rounded-lg w-full px-3 mt-1"><option value="aprobar">Aprobar cancelación</option><option value="rechazar">Rechazar solicitud</option></select></label>
+        <label x-show="decision === 'aprobar'" class="block text-sm">Devolución aprobada (S/)<input name="monto_aprobado" x-model="importe" type="number" min="0" step="0.01" class="block mt-1 min-h-[44px] border rounded-lg w-full px-3"></label>
+        <label class="block text-sm">Justificación de la decisión<textarea name="observacion_revision" required maxlength="500" class="block mt-1 border rounded-lg w-full p-3">{{ old('observacion_revision') }}</textarea></label>
+        <p class="text-sm text-amber-900">Al aprobar se anula la venta, se cancela su membresía y se anulan las comisiones aún no pagadas. Las ya liquidadas quedan señaladas para regularización. No se entrega dinero en este paso.</p>
+        <div class="flex flex-col sm:flex-row gap-3 pt-4"><button type="button" @click="revisar = false" class="flex-1 min-h-[44px] border rounded-lg">Volver</button><button class="flex-1 min-h-[44px] bg-pink-600 text-white rounded-lg">Guardar decisión</button></div>
+    </form></x-modal-form>
+    <x-modal-form show="devolver" title="Registrar devolución entregada" size="lg" headerColor="pink"><form method="POST" :action="'/cancelaciones/' + solicitud + '/devolver'" class="space-y-4">@csrf<input type="hidden" name="_accion" value="devolver"><input type="hidden" name="solicitud_id" :value="solicitud">
+        @include('partials.validation-errors', ['soloErrores' => true])
+        <p class="text-sm text-gray-600">Este registro no hace una transferencia bancaria. Registra el importe aprobado únicamente después de entregar el dinero y verificar al destinatario.</p>
+        <label class="block text-sm">Caja abierta de la sede de la venta<select name="fkcaja" required class="block mt-1 min-h-[44px] border rounded-lg w-full px-3"><option value="">Selecciona</option>@foreach($cajas as $caja)<option value="{{ $caja->id_caja }}">#{{ $caja->id_caja }} · {{ $caja->usuario->name }} · Sede {{ $caja->fksede }}</option>@endforeach</select></label>
+        <label class="block text-sm">Método de devolución<select name="fkmetodo" required class="block mt-1 min-h-[44px] border rounded-lg w-full px-3"><option value="">Selecciona</option>@foreach($metodos as $metodo)<option value="{{ $metodo->id_metod }}">{{ $metodo->metod_nombre }}</option>@endforeach</select></label>
+        @foreach(['destinatario' => 'Nombre del destinatario verificado', 'documento' => 'Documento del destinatario', 'referencia' => 'Referencia / comprobante de entrega'] as $key => $label)<label class="block text-sm">{{ $label }}<input name="{{ $key }}" required maxlength="{{ $key === 'documento' ? 20 : 150 }}" value="{{ old($key) }}" class="block mt-1 min-h-[44px] border rounded-lg w-full px-3"></label>@endforeach
+        <label class="flex items-start gap-3 text-sm"><input name="confirmar_entrega" value="1" type="checkbox" required class="mt-1">Confirmo que se entregó el dinero al pagador o representante verificado y que la referencia corresponde a esa entrega.</label>
+        <div class="flex flex-col sm:flex-row gap-3 pt-4"><button type="button" @click="devolver = false" class="flex-1 min-h-[44px] border rounded-lg">Cancelar</button><button class="flex-1 min-h-[44px] bg-green-600 text-white rounded-lg">Registrar egreso</button></div>
+    </form></x-modal-form>
+    @endif
+</div>
+@endsection

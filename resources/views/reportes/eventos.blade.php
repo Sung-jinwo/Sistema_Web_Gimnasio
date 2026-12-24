@@ -4,7 +4,24 @@
 @section('page-subtitle', 'Pagados vs asistieron por fecha')
 
 @section('content')
-<div class="w-full space-y-5">
+<div class="w-full space-y-5" x-data="{
+    showListaModal: false,
+    listaEvento: null,
+    previewUrl: '',
+    previewLoading: false,
+    abrirLista(evento) {
+        this.listaEvento = evento;
+        this.previewLoading = true;
+        this.previewUrl = '';
+        this.showListaModal = true;
+        this.$nextTick(() => { this.previewUrl = evento.previewUrl; });
+    },
+    cerrarLista() {
+        this.showListaModal = false;
+        this.previewUrl = '';
+        this.previewLoading = false;
+    }
+}">
     <form method="GET" action="{{ route('reportes.eventos') }}" class="bg-white rounded-lg shadow-sm p-4">
         <div class="grid sm:grid-cols-4 gap-3">
             <input type="date" name="fecha_inicio" value="{{ $fechaInicio }}" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent" placeholder="Desde">
@@ -57,6 +74,9 @@
                         <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Pagados</th>
                         <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Asistieron</th>
                         <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Recaudado</th>
+                        @can('eventos.ver')
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Lista</th>
+                        @endcan
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
@@ -69,14 +89,53 @@
                         <td class="px-4 py-3 text-center text-sm">{{ $evento->inscritos_count }}</td>
                         <td class="px-4 py-3 text-center text-sm font-semibold text-green-600">{{ $evento->pagados_count }}</td>
                         <td class="px-4 py-3 text-center text-sm font-semibold text-blue-600">{{ $evento->asistieron_count }}</td>
-                        <td class="px-4 py-3 text-center text-sm font-semibold text-pink-600">S/ {{ number_format($evento->inscripciones->where('insc_estado_pago','completo')->sum('insc_monto'), 2) }}</td>
+                        <td class="px-4 py-3 text-center text-sm font-semibold text-pink-600">S/ {{ number_format($evento->recaudado, 2) }}</td>
+                        @can('eventos.ver')
+                        <td class="px-4 py-3 text-center">
+                            <button type="button" @click="abrirLista({{ Js::from([
+                                'nombre' => $evento->event_nombre,
+                                'fecha' => $evento->event_fecha->format('d/m/Y'),
+                                'previewUrl' => route('eventos.lista-pdf', ['evento' => $evento, 'preview' => 1]),
+                                'downloadUrl' => route('eventos.lista-pdf', $evento),
+                            ]) }})" class="inline-flex items-center px-3 py-1.5 bg-pink-600 text-white rounded-lg hover:bg-pink-700 text-xs font-medium">
+                                <i class="fas fa-list-check mr-1"></i> Lista de asistencia
+                            </button>
+                        </td>
+                        @endcan
                     </tr>
                     @empty
-                    <tr><td colspan="8" class="px-4 py-8 text-center text-gray-500">No hay eventos en el rango.</td></tr>
+                    <tr><td colspan="{{ auth()->user()->can('eventos.ver') ? 9 : 8 }}" class="px-4 py-8 text-center text-gray-500">No hay eventos en el rango.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
     </div>
+
+    @can('eventos.ver')
+    <x-modal-form show="showListaModal" title="Lista de asistencia" subtitle="Revisa antes de imprimir" icon='<i class="fas fa-file-pdf text-white"></i>' size="full" headerColor="pink" class="modal-preview-documento">
+        <div class="flex h-full min-h-0 flex-col gap-3">
+            <div class="text-sm text-gray-600" x-show="listaEvento">
+                <b x-text="listaEvento?.nombre"></b> · <span x-text="listaEvento?.fecha"></span>
+            </div>
+            <div class="relative min-h-0 flex-1">
+                <template x-if="previewUrl">
+                    <iframe :src="previewUrl" @load="previewLoading = false" class="absolute inset-0 h-full w-full border border-gray-200 rounded-lg"></iframe>
+                </template>
+                <div x-show="previewLoading" class="absolute inset-0 flex items-center justify-center rounded-lg border border-gray-200 bg-white">
+                    <p class="text-sm font-medium text-gray-600">Cargando vista previa del documento...</p>
+                </div>
+            </div>
+            <div class="flex flex-shrink-0 flex-wrap justify-end gap-2">
+                <button type="button" @click="cerrarLista()" class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">Cerrar</button>
+                <a :href="listaEvento?.downloadUrl" class="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                    <i class="fas fa-download mr-2"></i> Descargar PDF
+                </a>
+                <a :href="listaEvento?.previewUrl" target="_blank" rel="noopener" class="inline-flex items-center px-4 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 transition">
+                    <i class="fas fa-print mr-2"></i> Imprimir
+                </a>
+            </div>
+        </div>
+    </x-modal-form>
+    @endcan
 </div>
 @endsection

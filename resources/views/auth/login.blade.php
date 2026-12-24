@@ -24,7 +24,7 @@
 <body class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
     
     <div class="min-h-screen flex items-center justify-center p-4" x-data="{
-        email: '{{ old('email') }}',
+        email: @js(old('email', '')),
         password: '',
         showPassword: false,
         isLoading: false,

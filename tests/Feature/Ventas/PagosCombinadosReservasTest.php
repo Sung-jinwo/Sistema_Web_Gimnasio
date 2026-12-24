@@ -224,7 +224,9 @@ class PagosCombinadosReservasTest extends TestCase
         $producto = $venta->detalles->first()->producto;
         $stock = $producto->fresh()->stockEn($this->sede->id_sede);
 
-        $this->actingAs($this->admin)->post(route('ventas.anular', $venta), ['motivo_anulacion' => 'Cliente desistió'])->assertRedirect(route('ventas.index'));
+        $this->actingAs($this->admin)->post(route('ventas.anular', $venta), ['motivo_anulacion' => 'Cliente desistió'])->assertRedirect(route('cancelaciones.index', ['venta' => $venta->id_venta]));
+        $this->post(route('cancelaciones.store'), ['fkventa' => $venta->id_venta, 'motivo' => 'Cliente desistió', 'monto_solicitado' => 10])->assertSessionHasNoErrors();
+        $this->post(route('cancelaciones.revisar', \App\Models\SolicitudCancelacion::firstOrFail()), ['decision' => 'aprobar', 'monto_aprobado' => 10, 'observacion_revision' => 'Confirmado'])->assertSessionHasNoErrors();
         $this->assertEquals($stock, $producto->fresh()->stockEn($this->sede->id_sede));
     }
 
