@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('page-module', 'gastos')
 
 @section('content')
 @section('page-title','Gastos')
@@ -188,17 +189,5 @@
     @endcan
 </div>
 
-@push('scripts')
-<script>
-function editGasto(id) {
-    fetch(`/gastos/${id}/edit`, {headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}})
-      .then(r=>r.json()).then(g=>{
-        const form=document.getElementById('gastoForm'); form.action=`/gastos/${id}`;
-        let method=form.querySelector('[name="_method"]'); if(!method){method=document.createElement('input');method.type='hidden';method.name='_method';form.appendChild(method)} method.value='PUT';
-        ['gas_concepto','fkcategoria','gas_monto','fkmetodo','gas_observacion'].forEach(k=>{const el=document.getElementById(k);if(el)el.value=g[k]??''});
-        Alpine.$data(document.getElementById('gastosRoot')).showRegistrarModal=true;
-      });
-}
-</script>
-@endpush
+
 @endsection

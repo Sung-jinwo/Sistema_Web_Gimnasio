@@ -26,13 +26,13 @@ class MembresiaController extends Controller
             $query->where('estado', $request->estado);
         }
 
-        $membresias = $query->orderByDesc('updated_at')->paginate(10);
+        $membresias = $query->orderByDesc('updated_at')->paginate(10)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($membresias);
         }
 
-        return view('membresias.index', compact('membresias'));
+        return $this->renderizarVista('membresias.index', compact('membresias'));
     }
 
     public function store(MembresiaRequest $request)
@@ -116,7 +116,7 @@ class MembresiaController extends Controller
         $membresias = MembresiaAlumno::with('membresia')
             ->where('fkalumno', $alumnoId)
             ->orderByDesc('fecha_inicio')
-            ->paginate(10);
+            ->paginate(10)->withQueryString();
 
         if (request()->expectsJson()) {
             return response()->json($membresias);

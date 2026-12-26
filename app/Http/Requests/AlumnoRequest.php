@@ -55,7 +55,16 @@ class AlumnoRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        if ($this->isMethod('post')) {
+            return $this->user()?->can('create', Alumno::class) ?? false;
+        }
+
+        $alumno = $this->route('alumno');
+        if (! $alumno instanceof Alumno) {
+            $alumno = Alumno::find($alumno);
+        }
+
+        return $alumno && ($this->user()?->can('update', $alumno) ?? false);
     }
 
     /**
@@ -88,7 +97,7 @@ class AlumnoRequest extends FormRequest
             'alum_numDoc' => 'required|string|max:20|unique:alumno,alum_numDoc,'.$alumnoId.',id_alumno'.($this->input('alum_documento') === 'DNI' ? '|size:8' : ''),
             'alum_documento' => 'required|in:DNI,CE,PAS,OTRO',
             'fksexo' => 'required|exists:sexo,id_sexo',
-            'fksede' => 'required|exists:sedes,id_sede',
+            'fksede' => 'required|exists:sedes,id_sede'.($this->user()?->hasRole('Administrador') ? '' : '|in:'.($this->user()?->fksede ?? 0)),
             'fecha_nac' => 'required|date|before_or_equal:today',
             'alum_condi' => 'nullable|string',
             'alum_estado' => 'nullable|boolean',
@@ -98,6 +107,7 @@ class AlumnoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'fksede.in' => 'Solo puedes registrar o editar alumnos de tu sede asignada.',
             'apoderado_nombre.required' => 'El menor necesita el nombre de su apoderado.',
             'apoderado_documento.required' => 'Indica el documento del apoderado.',
             'apoderado_documento.different' => 'El documento del apoderado debe ser distinto al del menor.',

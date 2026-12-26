@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Categoria;
 use App\Models\CategoriaGasto;
-use App\Models\Evento;
 use App\Models\Sede;
 use App\Models\User;
 use App\Services\CashClosingService;
+use App\Services\ReportExportService;
+use App\Services\ReportPreviewService;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 
@@ -17,10 +18,20 @@ class ReportController extends Controller
 
     protected CashClosingService $cashClosingService;
 
-    public function __construct(ReportService $reportService, CashClosingService $cashClosingService)
-    {
+    protected ReportExportService $exportService;
+
+    protected ReportPreviewService $previewService;
+
+    public function __construct(
+        ReportService $reportService,
+        CashClosingService $cashClosingService,
+        ReportExportService $exportService,
+        ReportPreviewService $previewService
+    ) {
         $this->reportService = $reportService;
         $this->cashClosingService = $cashClosingService;
+        $this->exportService = $exportService;
+        $this->previewService = $previewService;
     }
 
     public function index(Request $request)
@@ -33,6 +44,8 @@ class ReportController extends Controller
         $campos = [];
         $headings = $rows = [];
         $preview = null;
+        $totalRegistros = 0;
+        $previewPaginator = null;
         $opcionesEstado = match ($tipo) {
             'membresias' => ['activa' => 'Activa', 'por_vencer' => 'Por vencer', 'vencida' => 'Vencida'],
             'gastos' => ['pendiente' => 'Pendiente', 'aprobado' => 'Aprobado', 'rechazado' => 'Rechazado'],
@@ -40,7 +53,7 @@ class ReportController extends Controller
             default => [],
         };
         if ($tipo) {
-            [$campos] = $this->datosExportacion($tipo, array_fill_keys([...array_keys($tipos), 'cajas'], []));
+            $campos = $this->exportService->headings($tipo);
         }
         if ($request->boolean('cargar')) {
             $request->validate([
@@ -57,133 +70,189 @@ class ReportController extends Controller
                 'anio' => 'nullable|integer|between:2000,2100',
                 'tipo_venta' => 'nullable|in:producto,membresia,rapida,evento',
             ], ['columnas.required' => 'Selecciona al menos una columna.', 'columnas.*.in' => 'La columna no pertenece al reporte seleccionado.']);
-            // Reutiliza los filtros y cálculos de cada reporte, nunca el export solicitado por URL.
-            $consulta = Request::create('/', 'GET', $request->except(['export', 'columnas', 'tipo', 'cargar']));
-            $vista = $this->{$tipo}($consulta)->getData();
-            [$todosHeadings, $todasRows] = $this->datosExportacion($tipo, $tipo === 'eventos' ? ['eventos' => $vista['eventos']] : $vista['data']);
+
+            $parametros = $this->parametrosReporte($request, $tipo);
             $indices = array_map('intval', $request->input('columnas'));
-            $headings = array_map(fn ($i) => $todosHeadings[$i], $indices);
-            $rows = array_map(fn ($row) => array_map(fn ($i) => $row[$i], $indices), $todasRows);
-            $preview = app(\App\Services\ReportPreviewService::class)->store($tipos[$tipo], $headings, $rows);
+            $contexto = ['tipo' => $tipo, 'parametros' => $parametros, 'indices' => $indices];
+            $previewId = (string) $request->input('preview_id', '');
+            $snapshot = $previewId !== '' ? $this->previewService->requerir($previewId, 'reportes') : null;
+            if ($snapshot && ($snapshot['contexto'] ?? []) == $contexto) {
+                $preview = $previewId;
+                $headings = $snapshot['headings'];
+            } else {
+                $headings = array_map(fn ($i) => $campos[$i], $indices);
+                $filas = function () use ($tipo, $parametros, $indices) {
+                    foreach ($this->exportService->filas($tipo, $parametros) as $fila) {
+                        $fila = array_values($fila);
+                        yield array_map(fn ($i) => $fila[$i] ?? null, $indices);
+                    }
+                };
+                $preview = \Illuminate\Support\Facades\DB::transaction(fn () => $this->previewService->store($tipos[$tipo], $headings, $filas(), 'reportes', $contexto)
+                );
+            }
+            $previewPaginator = $this->previewService->pagina($preview, $request->query(), $request->url());
+            $rows = $previewPaginator->items();
+            $totalRegistros = $previewPaginator->total();
+            if ($this->esParcial($request)) {
+                return view('reportes.partials.constructor', compact('preview', 'headings', 'rows', 'totalRegistros', 'previewPaginator'));
+            }
         }
         $sedes = $this->obtenerSedes();
         $empleados = $this->obtenerEmpleados();
         $categorias = $tipo === 'gastos' ? CategoriaGasto::orderBy('cat_nombre')->get() : Categoria::where('cat_estado', true)->orderBy('cat_nombre')->get();
 
-        return view('reportes.constructor', compact('tipos', 'tipo', 'campos', 'headings', 'rows', 'preview', 'sedes', 'empleados', 'categorias', 'opcionesEstado'));
+        return $this->renderizarVista('reportes.constructor', compact('tipos', 'tipo', 'campos', 'headings', 'rows', 'preview', 'totalRegistros', 'previewPaginator', 'sedes', 'empleados', 'categorias', 'opcionesEstado'));
     }
 
     public function ventas(Request $request)
     {
         $this->authorizeReporte();
 
+        $parametros = $this->parametrosReporte($request, 'ventas');
         $filtros = $request->only(['fecha_inicio', 'fecha_fin', 'sede', 'empleado', 'tipo_venta']);
-        $sedeId = $this->filtrarSede($request->input('sede'));
-
-        $data = $this->reportService->reporteVentas(
-            $request->input('fecha_inicio'),
-            $request->input('fecha_fin'),
-            $sedeId,
-            $request->input('empleado'),
-            $request->input('tipo_venta')
-        );
-
-        $sedes = $this->obtenerSedes();
-        $empleados = $this->obtenerEmpleados($sedeId);
 
         if ($request->input('export') === 'excel') {
-            return $this->exportarExcel('ventas', $data, $filtros);
+            return $this->exportarExcel('ventas', $parametros);
         }
-
         if ($request->input('export') === 'pdf') {
-            return $this->exportarPdf('ventas', $data, $filtros);
+            return $this->exportarPdf('ventas', $parametros);
         }
 
-        return view('reportes.ventas', compact('data', 'sedes', 'empleados', 'filtros'));
+        $data = $this->reportService->reporteVentas(
+            $parametros['fecha_inicio'],
+            $parametros['fecha_fin'],
+            $parametros['sede'],
+            $parametros['empleado'],
+            $parametros['tipo_venta'],
+            ReportService::POR_PAGINA
+        );
+
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.ventas', compact('data'));
+        }
+
+        $sedes = $this->obtenerSedes();
+        $empleados = $this->obtenerEmpleados($parametros['sede']);
+
+        return $this->renderizarVista('reportes.ventas', compact('data', 'sedes', 'empleados', 'filtros'));
     }
 
     public function membresias(Request $request)
     {
         $this->authorizeReporte();
 
-        $sedeId = $this->filtrarSede($request->input('sede'));
+        $parametros = $this->parametrosReporte($request, 'membresias');
+
+        if ($request->input('export') === 'excel') {
+            return $this->exportarExcel('membresias', $parametros);
+        }
+        if ($request->input('export') === 'pdf') {
+            return $this->exportarPdf('membresias', $parametros);
+        }
 
         $data = $this->reportService->reporteMembresias(
-            $request->input('estado'),
-            $sedeId
+            $parametros['estado'],
+            $parametros['sede'],
+            ReportService::POR_PAGINA
         );
+
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.membresias', compact('data'));
+        }
 
         $sedes = $this->obtenerSedes();
 
-        if ($request->input('export') === 'excel') {
-            return $this->exportarExcel('membresias', $data, []);
-        }
-
-        return view('reportes.membresias', compact('data', 'sedes'));
+        return $this->renderizarVista('reportes.membresias', compact('data', 'sedes'));
     }
 
     public function productos(Request $request)
     {
         $this->authorizeReporte();
 
-        $sedeId = $this->filtrarSede($request->input('sede'));
+        $parametros = $this->parametrosReporte($request, 'productos');
+
+        if ($request->input('export') === 'excel') {
+            return $this->exportarExcel('productos', $parametros);
+        }
+        if ($request->input('export') === 'pdf') {
+            return $this->exportarPdf('productos', $parametros);
+        }
 
         $data = $this->reportService->reporteProductos(
-            $sedeId,
-            $request->input('categoria')
+            $parametros['sede'],
+            $parametros['categoria'],
+            ReportService::POR_PAGINA
         );
+
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.productos', compact('data'));
+        }
 
         $sedes = $this->obtenerSedes();
         $categorias = Categoria::where('cat_estado', true)->select('id_categoria', 'cat_nombre')->distinct()->orderBy('cat_nombre')->get();
 
-        if ($request->input('export') === 'excel') {
-            return $this->exportarExcel('productos', $data, []);
-        }
-
-        return view('reportes.productos', compact('data', 'sedes', 'categorias'));
+        return $this->renderizarVista('reportes.productos', compact('data', 'sedes', 'categorias'));
     }
 
     public function comisiones(Request $request)
     {
         $this->authorizeReporte();
 
+        $parametros = $this->parametrosReporte($request, 'comisiones');
+
+        if ($request->input('export') === 'excel') {
+            return $this->exportarExcel('comisiones', $parametros);
+        }
+        if ($request->input('export') === 'pdf') {
+            return $this->exportarPdf('comisiones', $parametros);
+        }
+
         $data = $this->reportService->reporteComisiones(
-            $request->input('fecha_inicio'),
-            $request->input('fecha_fin'),
-            $request->input('empleado')
+            $parametros['fecha_inicio'],
+            $parametros['fecha_fin'],
+            $parametros['empleado'],
+            ReportService::POR_PAGINA
         );
+
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.comisiones', compact('data'));
+        }
 
         $empleados = $this->obtenerEmpleados();
 
-        if ($request->input('export') === 'excel') {
-            return $this->exportarExcel('comisiones', $data, []);
-        }
-
-        return view('reportes.comisiones', compact('data', 'empleados'));
+        return $this->renderizarVista('reportes.comisiones', compact('data', 'empleados'));
     }
 
     public function gastos(Request $request)
     {
         $this->authorizeReporte();
 
-        $sedeId = $this->filtrarSede($request->input('sede'));
+        $parametros = $this->parametrosReporte($request, 'gastos');
+
+        if ($request->input('export') === 'excel') {
+            return $this->exportarExcel('gastos', $parametros);
+        }
+        if ($request->input('export') === 'pdf') {
+            return $this->exportarPdf('gastos', $parametros);
+        }
 
         $data = $this->reportService->reporteGastos(
-            $request->input('fecha_inicio'),
-            $request->input('fecha_fin'),
-            $sedeId,
-            $request->input('categoria'),
-            $request->input('estado')
+            $parametros['fecha_inicio'],
+            $parametros['fecha_fin'],
+            $parametros['sede'],
+            $parametros['categoria'],
+            $parametros['estado'],
+            ReportService::POR_PAGINA
         );
+
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.gastos', compact('data'));
+        }
 
         $sedes = $this->obtenerSedes();
         $categorias = CategoriaGasto::select('id_categoria', 'cat_nombre')->distinct()->orderBy('cat_nombre')->get();
 
-        if ($request->input('export') === 'excel') {
-            return $this->exportarExcel('gastos', $data, []);
-        }
-
-        return view('reportes.gastos', compact('data', 'sedes', 'categorias'));
+        return $this->renderizarVista('reportes.gastos', compact('data', 'sedes', 'categorias'));
     }
 
     public function caja(Request $request)
@@ -193,111 +262,151 @@ class ReportController extends Controller
         // Marcamos cajas vencidas antes de consultar el reporte.
         $this->cashClosingService->marcarVencidas();
 
-        $sedeId = $this->filtrarSede($request->input('sede'));
+        $parametros = $this->parametrosReporte($request, 'caja');
+        $fechaInicio = $parametros['fecha_inicio'];
+        $fechaFin = $parametros['fecha_fin'];
 
-        $fechaInicio = $request->input('fecha_inicio');
-        $fechaFin = $request->input('fecha_fin');
-
-        // Por defecto mostramos el día actual para evitar que montos de días
-        // anteriores sigan apareciendo sin filtro. Se puede ver todo con
-        // el parámetro "todos=1".
-        if (! $request->boolean('todos') && ($fechaInicio === null || $fechaInicio === '') && ($fechaFin === null || $fechaFin === '')) {
-            $fechaInicio = today()->format('Y-m-d');
-            $fechaFin = today()->format('Y-m-d');
+        if ($request->input('export') === 'excel') {
+            return $this->exportarExcel('caja', $parametros);
+        }
+        if ($request->input('export') === 'pdf') {
+            return $this->exportarPdf('caja', $parametros);
         }
 
         $data = $this->reportService->reporteCaja(
-            $fechaInicio ?: null,
-            $fechaFin ?: null,
-            $sedeId,
-            $request->input('empleado')
+            $fechaInicio,
+            $fechaFin,
+            $parametros['sede'],
+            $parametros['empleado'],
+            ReportService::POR_PAGINA
         );
 
-        $sedes = $this->obtenerSedes();
-        $empleados = $this->obtenerEmpleados($sedeId);
-
-        if ($request->input('export') === 'excel') {
-            return $this->exportarExcel('caja', $data, []);
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.caja', compact('data'));
         }
 
-        return view('reportes.caja', compact('data', 'sedes', 'empleados', 'fechaInicio', 'fechaFin'));
+        $sedes = $this->obtenerSedes();
+        $empleados = $this->obtenerEmpleados($parametros['sede']);
+
+        return $this->renderizarVista('reportes.caja', compact('data', 'sedes', 'empleados', 'fechaInicio', 'fechaFin'));
     }
 
     public function vencimientos(Request $request)
     {
         $this->authorizeReporte();
 
-        $sedeId = $this->filtrarSede($request->input('sede'));
+        $parametros = $this->parametrosReporte($request, 'vencimientos');
+
+        if ($request->input('export') === 'excel') {
+            return $this->exportarExcel('vencimientos', $parametros);
+        }
+        if ($request->input('export') === 'pdf') {
+            return $this->exportarPdf('vencimientos', $parametros);
+        }
 
         $data = $this->reportService->reporteVencimientos(
-            $request->input('mes'),
-            $request->input('anio'),
-            $sedeId,
-            $request->input('estado')
+            $parametros['mes'],
+            $parametros['anio'],
+            $parametros['sede'],
+            $parametros['estado'],
+            ReportService::POR_PAGINA
         );
+
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.vencimientos', compact('data'));
+        }
 
         $sedes = $this->obtenerSedes();
 
-        if ($request->input('export') === 'excel') {
-            return $this->exportarExcel('vencimientos', $data, []);
-        }
-
-        return view('reportes.vencimientos', compact('data', 'sedes'));
+        return $this->renderizarVista('reportes.vencimientos', compact('data', 'sedes'));
     }
 
     public function eventos(Request $request)
     {
         $this->authorizeReporte();
 
-        $sedeId = $this->filtrarSede($request->input('sede'));
-        $fechaInicio = $request->input('fecha_inicio');
-        $fechaFin = $request->input('fecha_fin');
+        $parametros = $this->parametrosReporte($request, 'eventos');
+        $fechaInicio = $parametros['fecha_inicio'];
+        $fechaFin = $parametros['fecha_fin'];
 
-        $query = Evento::with([
-            'sede',
-            'inscripciones.venta' => fn ($q) => $q->withSum('abonos as abonos_total', 'monto'),
-        ])
-            ->withCount(['inscripciones as pagados_count' => fn ($q) => $q->where('insc_estado_pago', 'completo'),
-                'inscripciones as asistieron_count' => fn ($q) => $q->where('insc_asistio', true),
-                'inscripciones as inscritos_count'])
-            ->orderByDesc('event_fecha');
-
-        if ($sedeId) {
-            $query->where('fksede', $sedeId);
+        if ($request->input('export') === 'excel') {
+            return $this->exportarExcel('eventos', $parametros);
         }
-        if ($fechaInicio) {
-            $query->whereDate('event_fecha', '>=', $fechaInicio);
-        }
-        if ($fechaFin) {
-            $query->whereDate('event_fecha', '<=', $fechaFin);
+        if ($request->input('export') === 'pdf') {
+            return $this->exportarPdf('eventos', $parametros);
         }
 
-        $eventos = $query->get();
+        $data = $this->reportService->reporteEventos(
+            $parametros['sede'],
+            $fechaInicio,
+            $fechaFin,
+            ReportService::POR_PAGINA
+        );
+        $eventos = $data['eventos'];
+        $totales = $data['totales'];
 
-        $eventos->each(function (Evento $evento) {
-            $evento->setAttribute('recaudado', $evento->inscripciones->sum(function ($inscripcion) {
-                if ($inscripcion->venta) {
-                    return (float) ($inscripcion->venta->abonos_total ?? 0);
-                }
-
-                // Inscripciones históricas pagadas antes de integrarse con ventas.
-                return $inscripcion->insc_estado_pago === 'completo'
-                    ? (float) $inscripcion->insc_monto
-                    : 0.0;
-            }));
-        });
-
-        $totales = [
-            'eventos' => $eventos->count(),
-            'inscritos' => $eventos->sum('inscritos_count'),
-            'pagados' => $eventos->sum('pagados_count'),
-            'asistieron' => $eventos->sum('asistieron_count'),
-            'recaudado' => $eventos->sum('recaudado'),
-        ];
+        if ($this->esParcial($request)) {
+            return view('reportes.partials.eventos', compact('eventos', 'totales'));
+        }
 
         $sedes = $this->obtenerSedes();
 
-        return view('reportes.eventos', compact('eventos', 'sedes', 'totales', 'fechaInicio', 'fechaFin'));
+        return $this->renderizarVista('reportes.eventos', compact('eventos', 'sedes', 'totales', 'fechaInicio', 'fechaFin'));
+    }
+
+    protected function parametrosReporte(Request $request, string $tipo): array
+    {
+        $sedeParam = $request->filled('sede') ? (int) $request->input('sede') : null;
+        $sedeId = $this->filtrarSede($sedeParam);
+        $fechaInicio = $request->input('fecha_inicio') ?: null;
+        $fechaFin = $request->input('fecha_fin') ?: null;
+        $empleado = $request->filled('empleado') ? (int) $request->input('empleado') : null;
+        $categoria = $request->filled('categoria') ? (int) $request->input('categoria') : null;
+        $estado = $request->input('estado') ?: null;
+
+        if ($tipo === 'caja' && ! $request->boolean('todos') && ! $fechaInicio && ! $fechaFin) {
+            $fechaInicio = today()->format('Y-m-d');
+            $fechaFin = today()->format('Y-m-d');
+        }
+
+        return match ($tipo) {
+            'ventas' => [
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin' => $fechaFin,
+                'sede' => $sedeId,
+                'empleado' => $empleado,
+                'tipo_venta' => $request->input('tipo_venta') ?: null,
+            ],
+            'membresias' => ['estado' => $estado, 'sede' => $sedeId],
+            'productos' => ['sede' => $sedeId, 'categoria' => $categoria],
+            'comisiones' => ['fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin, 'empleado' => $empleado],
+            'gastos' => [
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin' => $fechaFin,
+                'sede' => $sedeId,
+                'categoria' => $categoria,
+                'estado' => $estado,
+            ],
+            'caja' => [
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin' => $fechaFin,
+                'sede' => $sedeId,
+                'empleado' => $empleado,
+            ],
+            'vencimientos' => [
+                'mes' => $request->filled('mes') ? (int) $request->input('mes') : null,
+                'anio' => $request->filled('anio') ? (int) $request->input('anio') : null,
+                'sede' => $sedeId,
+                'estado' => $estado,
+            ],
+            'eventos' => ['sede' => $sedeId, 'fecha_inicio' => $fechaInicio, 'fecha_fin' => $fechaFin],
+            default => [],
+        };
+    }
+
+    protected function esParcial(Request $request): bool
+    {
+        return $request->boolean('parcial') && $request->ajax();
     }
 
     protected function authorizeReporte(): void
@@ -339,194 +448,50 @@ class ReportController extends Controller
         return $query->select('id', 'name', 'fksede')->distinct()->orderBy('name')->get();
     }
 
-    protected function exportarExcel(string $tipo, array $data, array $filtros)
+    protected function exportarExcel(string $tipo, array $parametros)
     {
-        [$headings, $rows] = $this->datosExportacion($tipo, $data);
-
-        $export = new \App\Exports\ArrayReportExport($headings, $rows);
+        $filas = fn () => $this->exportService->filas($tipo, $parametros);
         $filename = $tipo.'_'.date('Y-m-d').'.xlsx';
 
-        return \Maatwebsite\Excel\Facades\Excel::download($export, $filename);
+        return app(\App\Services\StreamingXlsxService::class)->download($this->exportService->headings($tipo), $filas(), $filename);
     }
 
-    protected function datosExportacion(string $tipo, array $data): array
+    protected function rechazarPdf()
     {
-        return match ($tipo) {
-            'ventas' => $this->exportarVentas($data),
-            'caja' => $this->exportarCaja($data),
-            'gastos' => $this->exportarGastos($data),
-            'comisiones' => $this->exportarComisiones($data),
-            'productos' => $this->exportarProductos($data),
-            'membresias' => $this->exportarMembresias($data),
-            'vencimientos' => $this->exportarVencimientos($data),
-            'eventos' => $this->exportarEventos($data),
-            default => [[], []],
-        };
+        return redirect()->back()->with(
+            'error',
+            'El PDF admite hasta '.ReportExportService::PDF_MAX_FILAS.' filas. Usa la exportación en Excel para el reporte completo.'
+        );
     }
 
-    protected function exportarVentas(array $data): array
+    protected function exportarPdf(string $tipo, array $parametros)
     {
-        $headings = ['ID', 'Fecha', 'Tipo', 'Alumno', 'Producto/Membresia', 'Total', 'Pagado', 'Saldo', 'Metodo', 'Empleado', 'Sede'];
+        $total = $this->exportService->contar($tipo, $parametros);
+        if ($total > ReportExportService::PDF_MAX_FILAS) {
+            return $this->rechazarPdf();
+        }
+
+        $headings = $this->exportService->headings($tipo);
         $rows = [];
-        foreach ($data['ventas'] as $v) {
-            $rows[] = [
-                $v->id_venta,
-                $v->created_at?->format('d/m/Y H:i'),
-                $v->tipo_venta,
-                $v->cliente_nombre,
-                $v->tipo_venta === 'evento'
-                    ? $v->concepto_descripcion
-                    : ($v->producto->prod_nombre ?? $v->membresiaAlumno?->membresia?->mem_nombre ?? '-'),
-                (float) $v->venta_total,
-                (float) $v->monto_pagado,
-                (float) $v->saldo,
-                $v->metodo->metod_nombre ?? '-',
-                $v->user->name ?? '-',
-                $v->sede->sede_nombre ?? '-',
-            ];
+        foreach ($this->exportService->filas($tipo, $parametros) as $fila) {
+            $rows[] = array_values($fila);
         }
+        $titulos = [
+            'ventas' => 'Reporte de Ventas',
+            'membresias' => 'Reporte de Membresías',
+            'productos' => 'Reporte de Productos',
+            'comisiones' => 'Reporte de Comisiones',
+            'gastos' => 'Reporte de Gastos',
+            'caja' => 'Reporte de Caja',
+            'vencimientos' => 'Reporte de Vencimientos',
+            'eventos' => 'Reporte de Eventos',
+        ];
 
-        return [$headings, $rows];
-    }
-
-    protected function exportarCaja(array $data): array
-    {
-        $headings = ['Empleado', 'Sede', 'Apertura', 'Cierre', 'Inicial', 'Esperado', 'Entregado', 'Diferencia', 'Estado'];
-        $rows = [];
-        foreach ($data['cajas'] as $c) {
-            $rows[] = [
-                $c->usuario->name ?? '-',
-                $c->sede->sede_nombre ?? '-',
-                $c->fecha_apertura?->format('d/m/Y H:i'),
-                $c->fecha_cierre?->format('d/m/Y H:i') ?? '-',
-                (float) $c->monto_inicial,
-                (float) ($c->total_ingresos_esperado ?? 0),
-                (float) ($c->monto_entregado ?? 0),
-                (float) ($c->diferencia ?? 0),
-                $c->estado,
-            ];
-        }
-
-        return [$headings, $rows];
-    }
-
-    protected function exportarGastos(array $data): array
-    {
-        $headings = ['Fecha', 'Concepto', 'Monto', 'Estado', 'Categoria', 'Sede', 'Registrado por'];
-        $rows = [];
-        foreach ($data['gastos'] as $g) {
-            $rows[] = [
-                $g->gas_fecha ? \Carbon\Carbon::parse($g->gas_fecha)->format('d/m/Y') : '-',
-                $g->gas_concepto,
-                (float) $g->gas_monto,
-                $g->estado,
-                $g->categoria->cat_nombre ?? '-',
-                $g->sede->sede_nombre ?? '-',
-                $g->user->name ?? '-',
-            ];
-        }
-
-        return [$headings, $rows];
-    }
-
-    protected function exportarComisiones(array $data): array
-    {
-        $headings = ['Beneficiario', 'Tipo', 'Base', 'Penalizacion', 'Final', 'Estado'];
-        $rows = [];
-        foreach ($data['comisiones'] as $c) {
-            $rows[] = [
-                $c->usuario->name ?? '-',
-                $c->tipo ?? '-',
-                (float) $c->comision_base,
-                (float) $c->penalizacion,
-                (float) $c->comision_final,
-                $c->estado,
-            ];
-        }
-
-        return [$headings, $rows];
-    }
-
-    protected function exportarProductos(array $data): array
-    {
-        $headings = ['Codigo', 'Nombre', 'Precio', 'Stock', 'Minimo', 'Categoria', 'Estado'];
-        $rows = [];
-        foreach ($data['productos'] as $p) {
-            $rows[] = [
-                $p->prod_codigo,
-                $p->prod_nombre,
-                (float) $p->prod_precio,
-                (int) $p->stock_mostrar,
-                (int) $p->prod_stock_minimo,
-                $p->categoria->cat_nombre ?? '-',
-                $p->prod_estado ? 'Activo' : 'Inactivo',
-            ];
-        }
-
-        return [$headings, $rows];
-    }
-
-    protected function exportarMembresias(array $data): array
-    {
-        $headings = ['Alumno', 'Membresia', 'Inicio', 'Fin', 'Precio vendido', 'Estado'];
-        $rows = [];
-        foreach ($data['membresias'] as $m) {
-            $rows[] = [
-                $m->alumno->nombreCompleto ?? '-',
-                $m->membresia->mem_nombre ?? '-',
-                $m->fecha_inicio ? \Carbon\Carbon::parse($m->fecha_inicio)->format('d/m/Y') : '-',
-                $m->fecha_fin ? \Carbon\Carbon::parse($m->fecha_fin)->format('d/m/Y') : '-',
-                (float) $m->precio_vendido,
-                $m->estado,
-            ];
-        }
-
-        return [$headings, $rows];
-    }
-
-    protected function exportarVencimientos(array $data): array
-    {
-        $headings = ['Alumno', 'Membresia', 'Vencimiento', 'Estado'];
-        $rows = [];
-        foreach ($data['vencimientos'] as $v) {
-            $rows[] = [
-                $v->alumno->nombreCompleto ?? '-',
-                $v->membresia->mem_nombre ?? '-',
-                $v->fecha_fin ? \Carbon\Carbon::parse($v->fecha_fin)->format('d/m/Y') : '-',
-                $v->estado,
-            ];
-        }
-
-        return [$headings, $rows];
-    }
-
-    protected function exportarEventos(array $data): array
-    {
-        $headings = ['Evento', 'Fecha', 'Inscritos', 'Pagados', 'Asistieron', 'Recaudado'];
-        $rows = [];
-        foreach ($data['eventos'] ?? [] as $e) {
-            $rows[] = [
-                $e->event_nombre ?? '-',
-                $e->event_fecha?->format('d/m/Y'),
-                (int) ($e->inscritos_count ?? 0),
-                (int) ($e->pagados_count ?? 0),
-                (int) ($e->asistieron_count ?? 0),
-                (float) ($e->recaudado ?? 0),
-            ];
-        }
-
-        return [$headings, $rows];
-    }
-
-    protected function exportarPdf(string $tipo, array $data, array $filtros)
-    {
-        $viewName = 'reportes.pdf.'.$tipo;
-
-        if (! view()->exists($viewName)) {
-            abort(404, 'Vista PDF no disponible para este reporte.');
-        }
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView($viewName, compact('data', 'filtros'));
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reportes.pdf.tabla', [
+            'title' => $titulos[$tipo] ?? 'Reporte',
+            'headings' => $headings,
+            'rows' => $rows,
+        ])->setPaper('a4', count($headings) > 5 ? 'landscape' : 'portrait');
         $filename = $tipo.'_'.date('Y-m-d').'.pdf';
 
         return $pdf->download($filename);

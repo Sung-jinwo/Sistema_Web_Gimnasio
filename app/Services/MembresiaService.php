@@ -112,7 +112,7 @@ class MembresiaService
             }
         }
 
-        return $query->orderBy('fecha_fin')->paginate(15);
+        return $query->orderBy('fecha_fin')->paginate(15)->withQueryString();
     }
 
     public function actualizarEstadosVencidos(): int

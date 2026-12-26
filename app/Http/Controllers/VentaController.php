@@ -80,7 +80,7 @@ class VentaController extends Controller
             $query->where('estado_pago', $request->estado_pago);
         }
 
-        $ventas = $query->orderByDesc('updated_at')->paginate(15);
+        $ventas = $query->orderByDesc('updated_at')->paginate(15)->withQueryString();
         $cajaPropiaAbierta = $this->cashClosingService->cajaOperativaDe(auth()->id());
         $bloqueoCaja = $cajaPropiaAbierta ? null : $this->cashClosingService->impedimentoAperturaDe(auth()->id());
         $sedes = Sede::where('sede_estado', true)->orderBy('sede_nombre')->get(['id_sede', 'sede_nombre']);
@@ -89,7 +89,7 @@ class VentaController extends Controller
             return response()->json($ventas);
         }
 
-        return view('ventas.index', compact('ventas', 'cajaPropiaAbierta', 'bloqueoCaja', 'sedes'));
+        return $this->renderizarVista('ventas.index', compact('ventas', 'cajaPropiaAbierta', 'bloqueoCaja', 'sedes'));
     }
 
     public function store(VentaRequest $request)
@@ -206,10 +206,7 @@ class VentaController extends Controller
             return response()->json([]);
         }
 
-        $query = Alumno::where('alum_estado', true);
-        if (auth()->user()->hasRole('Local') && auth()->user()->fksede) {
-            $query->where('fksede', auth()->user()->fksede);
-        }
+        $query = Alumno::visiblesPara($request->user())->where('alum_estado', true);
         $query->where('alum_numDoc', 'like', "%{$q}%");
 
         return response()->json($query->with('apoderado')->orderBy('alum_numDoc')->limit(10)->get([

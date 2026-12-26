@@ -23,7 +23,7 @@ class FollowUpService
             ->whereMonth('fecha_fin', $mes)
             ->whereYear('fecha_fin', $anio);
 
-        return $query->orderBy('fecha_fin')->paginate(15);
+        return $query->orderBy('fecha_fin')->paginate(15)->withQueryString();
     }
 
     public function obtenerVencidos(array $filtros = [], $usuario = null)
@@ -40,7 +40,7 @@ class FollowUpService
             ->whereMonth('fecha_fin', $mes)
             ->whereYear('fecha_fin', $anio);
 
-        return $query->orderBy('fecha_fin')->paginate(15);
+        return $query->orderBy('fecha_fin')->paginate(15)->withQueryString();
     }
 
     public function generarMensajeWhatsApp(Alumno $alumno, string $tipo = 'vencimiento'): array

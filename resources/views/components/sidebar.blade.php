@@ -8,7 +8,7 @@
 
             <!-- Sidebar -->
             <aside 
-                id="sigg-sidebar"
+                id="sigg-sidebar" data-scroll-key="sigg:nav-scroll:{{ auth()->id() }}"
                 x-show="mobileMenuOpen || window.innerWidth >= 1024"
                 :class="sidebarOpen ? '' : '!w-20'"
                 class="sigg-sidebar bg-gray-900 text-white transition-all duration-300 ease-in-out border-r border-gray-800 shadow-lg fixed lg:static h-full z-50 lg:z-0 flex flex-col w-64"
@@ -119,43 +119,5 @@
                 </div>
             </aside>
 
-    <script>
-        (() => {
-            const sidebar = document.getElementById('sigg-sidebar');
-            const nav = document.getElementById('sigg-sidebar-nav');
-            const clave = 'sigg:nav-scroll:{{ auth()->id() }}';
-            let restaurando = false;
-            let visible = false;
-
-            const guardar = () => {
-                if (restaurando || !nav.clientHeight || document.prerendering) return;
-                try { sessionStorage.setItem(clave, String(nav.scrollTop)); } catch (_) {}
-            };
-            const restaurar = () => {
-                if (!nav.clientHeight || document.prerendering) return;
-                restaurando = true;
-                requestAnimationFrame(() => requestAnimationFrame(() => {
-                    try {
-                        const posicion = Number(sessionStorage.getItem(clave));
-                        if (Number.isFinite(posicion)) nav.scrollTop = Math.max(0, posicion);
-                    } catch (_) {}
-                    requestAnimationFrame(() => { restaurando = false; });
-                }));
-            };
-
-            nav.addEventListener('scroll', guardar, { passive: true });
-            nav.addEventListener('click', guardar, true);
-            window.addEventListener('pagehide', guardar);
-            window.addEventListener('pageshow', restaurar);
-            document.addEventListener('DOMContentLoaded', restaurar);
-            document.addEventListener('prerenderingchange', restaurar);
-            // El menú móvil no tiene altura hasta que Alpine lo abre.
-            new MutationObserver(() => {
-                const ahoraVisible = nav.clientHeight > 0;
-                if (ahoraVisible && !visible) restaurar();
-                visible = ahoraVisible;
-            }).observe(sidebar, { attributes: true, attributeFilter: ['style', 'class'] });
-        })();
-    </script>
 
 </div>

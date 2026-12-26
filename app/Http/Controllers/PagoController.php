@@ -41,13 +41,13 @@ class PagoController extends Controller
             $query->where('estado_pago', $request->estado_pago);
         }
 
-        $pagos = $query->orderByDesc('updated_at')->paginate(15);
+        $pagos = $query->orderByDesc('updated_at')->paginate(15)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($pagos);
         }
 
-        return view('pagos.index', compact('pagos'));
+        return $this->renderizarVista('pagos.index', compact('pagos'));
     }
 
     public function store(PagoRequest $request)
@@ -163,13 +163,13 @@ class PagoController extends Controller
             $query->where('fksede', auth()->user()->fksede);
         }
 
-        $pagos = $query->orderByDesc('updated_at')->paginate(15);
+        $pagos = $query->orderByDesc('updated_at')->paginate(15)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($pagos);
         }
 
-        return view('pagos.completos', compact('pagos'));
+        return $this->renderizarVista('pagos.completos', compact('pagos'));
     }
 
     public function incompletos(Request $request)
@@ -183,13 +183,13 @@ class PagoController extends Controller
             $query->where('fksede', auth()->user()->fksede);
         }
 
-        $pagos = $query->orderByDesc('updated_at')->paginate(15);
+        $pagos = $query->orderByDesc('updated_at')->paginate(15)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($pagos);
         }
 
-        return view('pagos.incompletos', compact('pagos'));
+        return $this->renderizarVista('pagos.incompletos', compact('pagos'));
     }
 
     public function registrarCuota(Request $request, $pagoId)
@@ -271,12 +271,12 @@ class PagoController extends Controller
                     });
             });
 
-        $cuotas = $query->orderBy('fecha_acordada')->paginate(15);
+        $cuotas = $query->orderBy('fecha_acordada')->paginate(15)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($cuotas);
         }
 
-        return view('pagos.cuotas_vencidas', compact('cuotas'));
+        return $this->renderizarVista('pagos.cuotas_vencidas', compact('cuotas'));
     }
 }

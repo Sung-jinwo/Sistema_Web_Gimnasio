@@ -3,8 +3,8 @@
 <div 
     x-data="toastManager()"
     @notify.window="add($event.detail)"
-    class="fixed inset-x-3 top-3 sm:left-auto sm:right-4 sm:top-4 z-50 space-y-3"
-    style="pointer-events: none;">
+    class="pointer-events-none fixed inset-x-3 top-3 sm:left-auto sm:right-4 sm:top-4 z-50 space-y-3"
+    >
     
     <template x-for="toast in toasts" :key="toast.id">
         <div
@@ -22,8 +22,8 @@
                 'bg-blue-50 border-blue-200 text-blue-800': toast.type === 'info',
                 'bg-gray-50 border-gray-200 text-gray-800': toast.type === 'loading'
             }"
-            class="flex w-full items-center gap-3 p-3 sm:min-w-[300px] sm:max-w-md sm:p-4 rounded-lg shadow-lg border border-current/15"
-            style="pointer-events: auto;">
+            class="pointer-events-auto flex w-full items-center gap-3 p-3 sm:min-w-[300px] sm:max-w-md sm:p-4 rounded-lg shadow-lg border border-current/15"
+            >
             
             <!-- Icon -->
             <div class="flex-shrink-0">
@@ -69,5 +69,3 @@
         </div>
     </template>
 </div>
-
-<script src="{{ asset('js/notificaciones.js') }}"></script>

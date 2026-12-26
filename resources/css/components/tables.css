@@ -1,0 +1,50 @@
+/* Botones de acción en tablas: pastilla con el color del icono + zoom al hover */
+.btn-accion { display: inline-flex; align-items: center; justify-content: center;
+    width: 2rem; height: 2rem; border-radius: 9999px; line-height: 1;
+    transition: background-color .15s ease, transform .15s ease, color .15s ease; }
+.btn-accion:hover { background-color: color-mix(in srgb, currentColor 14%, transparent);
+    transform: scale(1.2); }
+.btn-accion:active { transform: scale(1.05); }
+.btn-accion:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.btn-accion::after { content: none; }
+@media (prefers-reduced-motion: reduce) { .btn-accion, .btn-accion:hover { transform: none; } }
+:is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-ver-mas-row { display: none; }
+@media (width < 768px) {
+    /* No pintar la tabla sin etiquetas mientras se prepara su tarjeta. */
+    html.sigg-js :is(main, .sigg-modal-panel) table:has(> thead > tr > th):not(.responsive-cards):not([data-responsive="off"]) { visibility: hidden; }
+    :is(main, .sigg-modal-panel) table.responsive-cards, :is(main, .sigg-modal-panel) table.responsive-cards > tbody { display: block; width: 100%; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > thead { display: none; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr { display: block; margin: .75rem; padding: .75rem; border: 1px solid #e5e7eb; border-radius: .75rem; background: white; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td { display: flex !important; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: .5rem !important; text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td::before { content: attr(data-label); color: #6b7280; font-weight: 600; text-align: left; flex-shrink: 0; max-width: 42%; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td > :is(span, a, div, p) { min-width: 0; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[colspan] { display: block !important; text-align: center !important; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[colspan]::before { display: none; }
+    /* Campos marcados para ocultar en móvil. */
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="oculto"] { display: none !important; }
+    /* Tarjeta compacta: lo no prioritario se revela con "Ver más". */
+    :is(main, .sigg-modal-panel) table[data-card="compacta"].responsive-cards > tbody > tr > td[data-card-rol="secundario"] { display: none !important; }
+    :is(main, .sigg-modal-panel) table[data-card="compacta"].responsive-cards > tbody > tr.sigg-expandida > td[data-card-rol="secundario"] { display: flex !important; }
+    /* Fila de acciones: iconos táctiles de 44px, sin etiqueta que agrande la tarjeta. */
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end !important; gap: .5rem; padding-top: .25rem !important; text-align: right !important; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="acciones"]::before { display: none; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] > div { display: flex; flex-wrap: wrap; justify-content: flex-end !important; gap: .5rem; width: 100%; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td[data-card-rol="acciones"] > form { display: inline-flex; }
+    :is(main, .sigg-modal-panel) table.responsive-cards .btn-accion { width: 2.75rem; min-width: 2.75rem; height: 2.75rem; padding: 0; gap: 0; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: .75rem; background-color: color-mix(in srgb, currentColor 7%, white); font-size: 1rem; font-weight: 600; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td .btn-accion:hover { transform: none; }
+    /* Botón "Ver más / Ver menos" como pie de la tarjeta. */
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-con-toggle { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-ver-mas-row { display: block; margin: 0 .75rem .75rem; padding: .1rem .75rem .45rem; border: 1px solid #e5e7eb; border-top: 0; border-radius: 0 0 .75rem .75rem; background: white; }
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr.sigg-ver-mas-row > td { display: block !important; text-align: center !important; padding: 0 !important; }
+    .sigg-ver-mas-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1rem; min-height: 44px; font-size: .8rem; font-weight: 600; color: #db2777; border-radius: 9999px; }
+    .sigg-ver-mas-btn:hover { background-color: #fdf2f8; }
+    .sigg-ver-mas-btn:focus-visible { outline: 2px solid #db2777; outline-offset: 2px; }
+    /* Inputs dentro de tarjetas (comisiones, caja): sin desborde. */
+    :is(main, .sigg-modal-panel) table.responsive-cards input, :is(main, .sigg-modal-panel) table.responsive-cards select, :is(main, .sigg-modal-panel) table.responsive-cards textarea { max-width: 100%; min-width: 0; }
+    /* Tablas anidadas: scroll horizontal interno, no tarjeta-dentro-de-tarjeta. */
+    :is(main, .sigg-modal-panel) table.responsive-cards > tbody > tr > td > table { display: block; overflow-x: auto; min-width: 0; flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :is(main, .sigg-modal-panel) table.responsive-cards .btn-accion { transition: none; }
+}

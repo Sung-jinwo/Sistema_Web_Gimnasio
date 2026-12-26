@@ -54,7 +54,7 @@ class CajaController extends Controller
             ]);
         }
 
-        return view('caja.index', compact(
+        return $this->renderizarVista('caja.index', compact(
             'cajaPropiaAbierta', 'bloqueoApertura', 'pendientesCierre', 'cajasPendientesCierre',
             'cajasAbiertasHoy', 'esAdmin', 'cajas', 'fechaOperativa', 'empleados'
         ));
@@ -129,7 +129,7 @@ class CajaController extends Controller
         $comisionesBloqueantes = $this->cashClosingService->comisionesBloqueantes($caja);
         $tienePendientes = $gastosPendientes->isNotEmpty() || $comisionesBloqueantes->isNotEmpty();
 
-        return view('caja.show', compact(
+        return $this->renderizarVista('caja.show', compact(
             'caja', 'operaciones', 'ventas', 'pagos', 'gastos', 'comisiones',
             'montoEsperado', 'gastosPendientes', 'comisionesBloqueantes', 'tienePendientes'
         ));

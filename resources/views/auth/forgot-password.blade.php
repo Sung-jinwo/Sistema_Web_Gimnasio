@@ -4,11 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Recuperar contraseña | SIGG</title>
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-    </style>
-
-    <link rel="icon" type="image/png" href="{{ asset('icon/icongym.png') }}">
+<link rel="icon" type="image/png" href="{{ asset('icon/icongym.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('icon/icongym.png') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 

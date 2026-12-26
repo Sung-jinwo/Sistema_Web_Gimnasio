@@ -54,7 +54,7 @@
             </button>
         </form>
         @can('eventos.crear')
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <button type="button" @click="showMasivoModal = true" class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
                 <i class="fas fa-users mr-2"></i> Inscribir a varios eventos
             </button>
@@ -70,31 +70,41 @@
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Fecha</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Evento</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Sede</th>
                         <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Precio</th>
-                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Pagados</th>
-                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Asistieron</th>
-                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Estado</th>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Pagados</th>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Asistieron</th>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase hidden md:table-cell">Estado</th>
                         <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Acciones</th>
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($eventos as $evento)
                     <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-3 text-sm text-gray-900">{{ $evento->event_fecha->format('d/m/Y') }}</td>
+                        <td class="px-4 py-3 text-sm text-gray-900 hidden md:table-cell">{{ $evento->event_fecha->format('d/m/Y') }}</td>
                         <td class="px-4 py-3 text-sm font-medium">
-                            <a href="{{ route('eventos.show', $evento) }}" class="text-pink-600 hover:text-pink-700 hover:underline">{{ $evento->event_nombre }}</a>
-                            @if($evento->event_estado === 'I')
-                                <span class="ml-2 inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-red-100 text-red-800">Inactivo</span>
-                            @endif
+                            <div class="min-w-0">
+                                <a href="{{ route('eventos.show', $evento) }}" class="text-pink-600 hover:text-pink-700 hover:underline">{{ $evento->event_nombre }}</a>
+                                @if($evento->event_estado === 'I')
+                                    <span class="ml-2 hidden md:inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-red-100 text-red-800">Inactivo</span>
+                                @endif
+                                <div class="md:hidden mt-1 text-xs font-normal text-gray-500">
+                                    {{ $evento->event_fecha->format('d/m/Y') }}@if($evento->sede) · {{ $evento->sede->sede_nombre }}@endif
+                                </div>
+                                <div class="md:hidden mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs font-normal">
+                                    <span class="inline-flex px-2 py-0.5 text-[11px] font-semibold rounded-full {{ $evento->event_estado === 'A' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">{{ $evento->event_estado === 'A' ? 'Activo' : 'Inactivo' }}</span>
+                                    <span class="text-green-600 font-semibold">{{ $evento->pagados_count }} pagados</span>
+                                    <span class="text-blue-600 font-semibold">{{ $evento->asistieron_count }} asistieron</span>
+                                </div>
+                            </div>
                         </td>
                         <td class="px-4 py-3 text-sm text-gray-500 hidden md:table-cell">{{ $evento->sede->sede_nombre ?? '-' }}</td>
                         <td class="px-4 py-3 text-center text-sm font-semibold text-gray-900">S/ {{ number_format($evento->event_precio, 2) }}</td>
-                        <td class="px-4 py-3 text-center text-sm font-semibold text-green-600">{{ $evento->pagados_count }}</td>
-                        <td class="px-4 py-3 text-center text-sm font-semibold text-blue-600">{{ $evento->asistieron_count }}</td>
-                        <td class="px-4 py-3 text-center">
+                        <td class="px-4 py-3 text-center text-sm font-semibold text-green-600 hidden md:table-cell">{{ $evento->pagados_count }}</td>
+                        <td class="px-4 py-3 text-center text-sm font-semibold text-blue-600 hidden md:table-cell">{{ $evento->asistieron_count }}</td>
+                        <td class="px-4 py-3 text-center hidden md:table-cell">
                             @if($evento->event_estado === 'A')
                                 <span class="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">Activo</span>
                             @else
@@ -196,24 +206,7 @@
                 </div>
             </div>
 
-            <div x-show="modo==='unico'">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Cupo (opcional)</label>
-                        <input type="number" name="event_cupo" min="1" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Sede</label>
-                        <select name="fksede" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
-                            <option value="">Sin sede</option>
-                            @foreach($sedes as $sede)
-                                <option value="{{ $sede->id_sede }}">{{ $sede->sede_nombre }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <div x-show="modo==='serie'">
+            <div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Cupo por evento (opcional)</label>

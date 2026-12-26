@@ -11,69 +11,10 @@
     
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     
-    <style>
-        /* Critical: evita flash blanco antes de que cargue el CSS de Vite. */
-        html { background-color: #f9fafb; }
-        body { background-color: #f9fafb; }
-        [x-cloak] { display: none !important; }
-        @media (prefers-reduced-motion: reduce) {
-            .animate-spin { animation: none; }
-        }
-    </style>
 </head>
-<body class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+<body data-page="login" class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
     
-    <div class="min-h-screen flex items-center justify-center p-4" x-data="{
-        email: @js(old('email', '')),
-        password: '',
-        showPassword: false,
-        isLoading: false,
-        errors: {
-            email: '{{ $errors->first('email') }}',
-            password: '{{ $errors->first('password') }}'
-        },
-        
-        validateEmail() {
-            if (!this.email) {
-                this.errors.email = 'El email es requerido';
-                return false;
-            }
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailRegex.test(this.email)) {
-                this.errors.email = 'Ingrese un email válido';
-                return false;
-            }
-            this.errors.email = '';
-            return true;
-        },
-        
-        validatePassword() {
-            if (!this.password) {
-                this.errors.password = 'La contraseña es requerida';
-                return false;
-            }
-            if (this.password.length < 5) {
-                this.errors.password = 'La contraseña debe tener al menos 5 caracteres';
-                return false;
-            }
-            this.errors.password = '';
-            return true;
-        },
-        
-        validateForm() {
-            const emailValid = this.validateEmail();
-            const passwordValid = this.validatePassword();
-            return emailValid && passwordValid;
-        },
-        
-        handleSubmit() {
-            if (!this.validateForm()) {
-                return;
-            }
-            this.isLoading = true;
-            this.$refs.form.submit();
-        }
-    }">
+    <div class="min-h-screen flex items-center justify-center p-4" data-page-config="{{ json_encode(['email' => old('email', ''), 'errors' => ['email' => $errors->first('email'), 'password' => $errors->first('password')]]) }}" x-data="loginForm">
         <div class="w-full max-w-md">
             
             <!-- Header -->

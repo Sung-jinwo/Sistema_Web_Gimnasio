@@ -14,11 +14,7 @@ class AlumnoPolicy
 
     public function view(User $user, Alumno $alumno): bool
     {
-        if ($user->hasRole('Administrador')) {
-            return true;
-        }
-
-        return $user->fksede === $alumno->fksede;
+        return $user->puedeAccederASede($alumno->fksede);
     }
 
     public function create(User $user): bool
@@ -32,7 +28,7 @@ class AlumnoPolicy
             return true;
         }
 
-        return $user->fksede === $alumno->fksede && $user->hasRole(['Local', 'Redes']);
+        return $user->puedeAccederASede($alumno->fksede) && $user->hasRole(['Local', 'Redes']);
     }
 
     public function delete(User $user, Alumno $alumno): bool

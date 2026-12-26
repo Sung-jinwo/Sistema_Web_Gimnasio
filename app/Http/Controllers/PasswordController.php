@@ -104,7 +104,7 @@ class PasswordController extends Controller
      */
     public function showChangePassword()
     {
-        return view('auth.change-password');
+        return $this->renderizarVista('auth.change-password');
     }
 
     private function validateRecoveryAdministrator(mixed $email): void

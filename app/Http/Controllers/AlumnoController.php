@@ -34,7 +34,7 @@ class AlumnoController extends Controller
         ];
 
         $alumnos = $this->alumnoService->obtenerAlumnosConFiltros($filtros, auth()->user());
-        $sedes = Sede::where('sede_estado', true)->orderBy('sede_nombre')->get();
+        $sedes = Sede::accesiblesPara($request->user())->where('sede_estado', true)->orderBy('sede_nombre')->get();
         $sexos = Sexo::orderBy('sexo_nombre')->get();
         $reporteColumnas = \App\Services\ReporteMensualService::columnas();
         $reporteAnios = app(\App\Services\ReporteMensualService::class)->aniosDisponibles();
@@ -44,7 +44,7 @@ class AlumnoController extends Controller
             return response()->json($alumnos);
         }
 
-        return view('alumnos.index', compact('alumnos', 'sedes', 'sexos', 'reporteColumnas', 'reporteAnios', 'registradores'));
+        return $this->renderizarVista('alumnos.index', compact('alumnos', 'sedes', 'sexos', 'reporteColumnas', 'reporteAnios', 'registradores'));
     }
 
     public function store(AlumnoRequest $request)
@@ -88,27 +88,39 @@ class AlumnoController extends Controller
         $alumno = Alumno::with('apoderado')->findOrFail($id);
         $this->authorize('view', $alumno);
 
-        $ficha = $this->alumnoService->obtenerFichaCompleta($id);
+        $ficha = $this->alumnoService->obtenerFichaCompleta($id, request()->user());
 
         if (request()->expectsJson()) {
-            return response()->json($ficha);
+            return response()->json(request()->user()->can('membresias.ver')
+                ? $ficha
+                : ['alumno' => $ficha['alumno'], 'asistencias' => $ficha['asistencias']]);
         }
 
         if (request()->user()->can('update', $alumno)) {
-            $ficha['sedes'] = Sede::where('sede_estado', true)->orderBy('sede_nombre')->get();
+            $ficha['sedes'] = Sede::accesiblesPara(request()->user())->where('sede_estado', true)->orderBy('sede_nombre')->get();
             $ficha['sexos'] = Sexo::orderBy('sexo_nombre')->get();
         }
 
-        if (request()->user()->hasRole('Administrador')) {
-            $ficha['alumnosTransferencia'] = Alumno::where('alum_estado', true)
-                ->where('id_alumno', '!=', $alumno->id_alumno)
-                ->orderBy('alum_nombre')
-                ->get(['id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc']);
-        } else {
-            $ficha['alumnosTransferencia'] = collect();
-        }
+        $ficha['alumnosTransferencia'] = collect();
 
-        return view('alumnos.show', $ficha);
+        return $this->renderizarVista('alumnos.show', $ficha);
+    }
+
+    public function candidatosTransferencia(Request $request, Alumno $alumno)
+    {
+        abort_unless($request->user()->hasRole('Administrador'), 403);
+        $this->authorize('view', $alumno);
+        $datos = $request->validate(['q' => ['required', 'string', 'min:2', 'max:100']]);
+        $busqueda = $datos['q'];
+        $alumnos = Alumno::where('alum_estado', true)->whereKeyNot($alumno->getKey())
+            ->where(function ($query) use ($busqueda) {
+                $query->where('alum_nombre', 'like', "%{$busqueda}%")
+                    ->orWhere('alum_apellido', 'like', "%{$busqueda}%")
+                    ->orWhere('alum_numDoc', 'like', "%{$busqueda}%");
+            })->orderBy('alum_apellido')->orderBy('id_alumno')
+            ->limit(20)->get(['id_alumno', 'alum_nombre', 'alum_apellido', 'alum_numDoc']);
+
+        return response()->json($alumnos);
     }
 
     public function edit($id)

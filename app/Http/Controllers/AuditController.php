@@ -46,7 +46,7 @@ class AuditController extends Controller
             return response()->json($logs);
         }
 
-        return view('auditoria.index', compact('logs', 'usuarios', 'modulos', 'acciones', 'filtros'));
+        return $this->renderizarVista('auditoria.index', compact('logs', 'usuarios', 'modulos', 'acciones', 'filtros'));
     }
 
     public function show($id)
@@ -58,6 +58,6 @@ class AuditController extends Controller
             return response()->json($log);
         }
 
-        return view('auditoria.show', compact('log'));
+        return $this->renderizarVista('auditoria.show', compact('log'));
     }
 }

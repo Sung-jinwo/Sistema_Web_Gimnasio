@@ -86,8 +86,9 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['permission:membresias.ver'])->group(function () {
         Route::get('/membresias', [MembresiaController::class, 'index'])->name('membresias.index');
         Route::get('/alumnos/{alumno}/membresias/historial', [MembresiaController::class, 'historial'])->name('membresias.historial');
-    Route::get('/alumnos/{alumno}/boleta', [AlumnoController::class, 'boleta'])->name('alumnos.boleta');
-    Route::get('/alumnos/{alumno}/contrato', [AlumnoController::class, 'contrato'])->name('alumnos.contrato');
+        Route::get('/alumnos/{alumno}/boleta', [AlumnoController::class, 'boleta'])->name('alumnos.boleta');
+        Route::get('/alumnos/{alumno}/contrato', [AlumnoController::class, 'contrato'])->name('alumnos.contrato');
+        Route::get('/alumnos/{alumno}/candidatos-transferencia', [AlumnoController::class, 'candidatosTransferencia'])->middleware('permission:membresias.editar')->name('alumnos.candidatos-transferencia');
         Route::post('/alumnos/{alumno}/membresias/{membresiaAlumno}/transferir', [MembresiaController::class, 'transferir'])->middleware('permission:membresias.editar')->name('membresias.transferir');
     });
     Route::post('/membresias', [MembresiaController::class, 'store'])->middleware(['permission:membresias.crear'])->name('membresias.store');

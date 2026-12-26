@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Alumno;
+use App\Models\User;
 
 class AlumnoService
 {
@@ -38,21 +39,29 @@ class AlumnoService
         return ! $query->exists();
     }
 
-    public function obtenerFichaCompleta(int $alumnoId): array
+    public function obtenerFichaCompleta(int $alumnoId, User $usuario): array
     {
-        $alumno = Alumno::with([
-            'apoderado',
-            'sede',
-            'ventas.abonos.metodo',
-            'ventas.membresiaAlumno.membresia',
-            'asistencias',
-            'membresiasAlumno.membresia',
-            'membresiasAlumno.congelamientos.registradoPor',
-            'membresiasAlumno.ajustesVigencia.administrador',
-        ])->findOrFail($alumnoId);
+        $alumno = Alumno::with(['apoderado', 'sede'])->findOrFail($alumnoId);
+        $asistencias = $alumno->asistencias()->with('sede')
+            ->orderByDesc('visi_fecha')->orderByDesc('id_visi')
+            ->paginate(15, ['*'], 'asistencias_page')->withQueryString()->appends(['tab' => 'asistencias'])
+            ->through(fn ($asistencia) => [
+                'fecha' => $asistencia->visi_fecha->format('d/m/Y'),
+                'hora' => $asistencia->visi_fecha->format('H:i'),
+                'sede' => $asistencia->sede->sede_nombre ?? 'N/A',
+            ]);
 
-        $membresias = $alumno->membresiasAlumno->map(function ($membresiaAlumno) {
-            return [
+        if (! $usuario->can('membresias.ver')) {
+            $alumno->apoderado?->setVisible(['nombre', 'telefono', 'parentesco', 'autorizado']);
+
+            return ['alumno' => $alumno, 'asistencias' => $asistencias,
+                'membresias' => collect(), 'pagos' => collect(), 'vigencias' => collect()];
+        }
+
+        $membresias = $alumno->membresiasAlumno()->with('membresia')
+            ->orderByDesc('fecha_inicio')->orderByDesc('id_membresia_alumno')
+            ->paginate(15, ['*'], 'membresias_page')->withQueryString()->appends(['tab' => 'membresias'])
+            ->through(fn ($membresiaAlumno) => [
                 'id' => $membresiaAlumno->id_membresia_alumno,
                 'plan' => $membresiaAlumno->membresia->mem_nombre ?? 'N/A',
                 'inicio' => \Carbon\Carbon::parse($membresiaAlumno->fecha_inicio)->format('d/m/Y'),
@@ -62,56 +71,35 @@ class AlumnoService
                 'estado_raw' => $membresiaAlumno->estado,
                 'monto' => $membresiaAlumno->precio_vendido,
                 'modalidad' => $membresiaAlumno->modalidad,
-            ];
-        });
+            ]);
 
-        $pagos = $alumno->ventas->flatMap(function ($venta) {
-            return $venta->abonos->map(fn ($abono) => [
+        $pagos = \App\Models\Abono::whereHas('venta', fn ($query) => $query->where('fkalum', $alumnoId))
+            ->with(['venta.membresiaAlumno.membresia', 'metodo'])
+            ->orderByDesc('fecha_abono')->orderByDesc('id_abono')
+            ->paginate(15, ['*'], 'pagos_page')->withQueryString()->appends(['tab' => 'pagos'])
+            ->through(fn ($abono) => [
                 'fecha' => $abono->fecha_abono,
-                'concepto' => $venta->tipo_venta === 'membresia'
-                    ? ($venta->membresiaAlumno?->membresia?->mem_nombre ?? 'Membresía')
+                'concepto' => $abono->venta->tipo_venta === 'membresia'
+                    ? ($abono->venta->membresiaAlumno?->membresia?->mem_nombre ?? 'Membresía')
                     : 'Venta de productos',
                 'total' => $abono->monto,
                 'pagado' => $abono->monto,
-                'saldo' => $venta->saldo,
-                'estado' => $venta->estado_pago,
+                'saldo' => $abono->venta->saldo,
+                'estado' => $abono->venta->estado_pago,
                 'metodo' => $abono->metodo->metod_nombre ?? 'N/A',
             ]);
-        })->sortByDesc('fecha')->values();
 
-        $asistencias = $alumno->asistencias->map(function ($asistencia) {
-            return [
-                'fecha' => $asistencia->visi_fecha->format('d/m/Y'),
-                'hora' => $asistencia->visi_fecha->format('H:i'),
-                'sede' => $asistencia->sede->sede_nombre ?? 'N/A',
-            ];
-        });
+        $vigencias = $alumno->membresiasAlumno()
+            ->with(['membresia', 'congelamientos.registradoPor', 'ajustesVigencia.administrador'])
+            ->orderByDesc('fecha_inicio')->orderByDesc('id_membresia_alumno')
+            ->paginate(15, ['*'], 'vigencias_page')->withQueryString()->appends(['tab' => 'vigencia']);
 
-        return [
-            'alumno' => $alumno,
-            'membresias' => $membresias,
-            'pagos' => $pagos,
-            'asistencias' => $asistencias,
-            'vigencias' => $alumno->membresiasAlumno->sortByDesc('fecha_inicio')->values(),
-        ];
-    }
-
-    public function scopePorSede($query, ?int $sedeId, $usuario)
-    {
-        // Solo los usuarios con rol Local están asociados a una sede.
-        // Redes, Asistencia y Administrador ven todos los registros.
-        if ($usuario->hasRole('Administrador') || ! $usuario->hasRole('Local') || ! $sedeId) {
-            return $query;
-        }
-
-        return $query->where('fksede', $sedeId);
+        return compact('alumno', 'asistencias', 'membresias', 'pagos', 'vigencias');
     }
 
     public function obtenerAlumnosConFiltros(array $filtros, $usuario): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
-        $query = Alumno::with(['sede', 'membresiaActiva']);
-
-        $query = $this->scopePorSede($query, $usuario->fksede, $usuario);
+        $query = Alumno::with(['sede', 'membresiaActiva'])->visiblesPara($usuario);
 
         if (! empty($filtros['search'])) {
             $search = $filtros['search'];
@@ -127,10 +115,10 @@ class AlumnoService
             $query->where('fksede', $filtros['sede']);
         }
 
-        if (! empty($filtros['estado'])) {
+        if (isset($filtros['estado']) && $filtros['estado'] !== '') {
             $query->where('alum_estado', $filtros['estado']);
         }
 
-        return $query->orderBy('alum_apellido')->orderBy('alum_nombre')->paginate(15);
+        return $query->orderBy('alum_apellido')->orderBy('alum_nombre')->paginate(15)->withQueryString();
     }
 }

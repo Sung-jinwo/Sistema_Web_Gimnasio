@@ -4,12 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registro de asistencia | SIGG</title>
-    <style>
-        [x-cloak] { display: none !important; }
-        body { font-family: 'Inter', sans-serif; }
-    </style>
-
-    <link rel="icon" type="image/png" href="{{ asset('icon/icongym.png') }}">
+<link rel="icon" type="image/png" href="{{ asset('icon/icongym.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('icon/icongym.png') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -28,7 +23,7 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-gradient-to-br from-pink-50 via-white to-purple-50 min-h-screen">
+<body data-page="{{ isset($resultado) && $resultado['success'] ? 'asistencia-publica' : '' }}" class="bg-gradient-to-br from-pink-50 via-white to-purple-50 min-h-screen">
     <div class="min-h-screen flex flex-col items-center justify-center p-4">
         {{-- Header --}}
         <div class="text-center mb-8">
@@ -138,15 +133,6 @@
     </div>
 
     {{-- Auto-focus y limpieza del campo después de registrar --}}
-    @if(isset($resultado) && $resultado['success'])
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(function() {
-                document.getElementById('codigo_documento').value = '';
-                document.getElementById('codigo_documento').focus();
-            }, 1000);
-        });
-    </script>
-    @endif
+
 </body>
 </html>

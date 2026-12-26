@@ -44,7 +44,7 @@ class ReportPreviewTest extends TestCase
         $pdf = $this->get(route('reportes.preview.download', ['preview' => $id, 'formato' => 'pdf']))->assertOk();
         $this->assertStringContainsString('application/pdf', $pdf->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
-        $this->assertSame([['Producto original', 25.0, 0]], session('report_previews.'.$id.'.rows'));
+        $this->assertSame([['Producto original', 25.0, 0]], iterator_to_array(app(\App\Services\ReportPreviewService::class)->filas($id), false));
     }
 
     public function test_invalid_columns_empty_selection_and_formats_are_rejected(): void
@@ -64,7 +64,7 @@ class ReportPreviewTest extends TestCase
         $other->assignRole('Administrador');
         $this->actingAs($other)->get(route('reportes.preview.download', ['preview' => $id, 'formato' => 'excel']))->assertNotFound();
         $this->actingAs($admin);
-        session()->put('report_previews.'.$id.'.expires', time() - 1);
+        app(\App\Services\ReportPreviewService::class)->expirar($id);
         $this->get(route('reportes.preview.download', ['preview' => $id, 'formato' => 'pdf']))->assertStatus(410);
     }
 

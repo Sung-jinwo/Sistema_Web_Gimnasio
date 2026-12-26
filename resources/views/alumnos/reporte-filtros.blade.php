@@ -1,6 +1,6 @@
 <div x-data="{ columnasReporte: @js((array) request('columnas', [])), periodo: @js(request('periodo', 'mes')), alcance: @js(request('alcance', '')), columnasAlumno: @js(array_keys(\App\Services\ReporteMensualService::columnasPara('registrados'))) }">
 <x-modal-form show="showReporteModal" title="Reporte de alumnos y membresías" subtitle="Elige los datos, el periodo y las columnas" size="2xl" headerColor="pink">
-    <form id="alumnosReporteForm" method="GET" action="{{ route('alumnos.reporte') }}" class="space-y-4">
+    <form id="alumnosReporteForm" method="GET" action="{{ route('alumnos.reporte') }}" data-reporte-form class="space-y-4">
         @if($errors->any())<div role="alert" class="p-3 rounded-lg bg-red-50 text-sm text-red-700">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
         <div><label for="rep_periodo" class="block text-sm font-medium mb-1">Periodo *</label>
             <select id="rep_periodo" name="periodo" x-model="periodo" required class="w-full min-h-[44px] px-3 border border-gray-300 rounded-lg"><option value="mes">Un mes</option><option value="anio">Año completo</option><option value="rango">Rango personalizado</option></select>

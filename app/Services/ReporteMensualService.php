@@ -138,45 +138,84 @@ class ReporteMensualService
         if (! isset($filtros['fecha_inicio'], $filtros['fecha_fin'])) {
             $filtros = $this->validar($filtros);
         }
+        $inicio = Carbon::parse($filtros['fecha_inicio'])->startOfDay();
+        $fin = Carbon::parse($filtros['fecha_fin'])->endOfDay();
+        $columnasAlumno = [
+            'id_alumno',
+            'alum_codigo',
+            'alum_nombre',
+            'alum_apellido',
+            'fksexo',
+            'fecha_nac',
+            'fksede',
+            'alum_numDoc',
+            'alum_telefo',
+            'alum_correro',
+            'alum_estado',
+            'fkuser',
+            'created_at',
+        ];
+
         if ($filtros['alcance'] === self::ALCANCE_REGISTRADOS) {
-            $query = Alumno::with('sexo')->whereBetween('created_at', [Carbon::parse($filtros['fecha_inicio'])->startOfDay(), Carbon::parse($filtros['fecha_fin'])->endOfDay()]);
+            $query = Alumno::query()
+                ->with('sexo:id_sexo,sexo_nombre')
+                ->select(array_map(fn ($columna) => 'alumno.'.$columna, $columnasAlumno))
+                ->whereBetween('alumno.created_at', [$inicio, $fin]);
             if ($user->hasRole('Administrador')) {
                 if (! empty($filtros['sede'])) {
-                    $query->where('fksede', $filtros['sede']);
+                    $query->where('alumno.fksede', $filtros['sede']);
                 }
                 if (! empty($filtros['registrador'])) {
-                    $query->where('fkuser', $filtros['registrador']);
+                    $query->where('alumno.fkuser', $filtros['registrador']);
                 }
             } else {
-                $query->where('fkuser', $user->id);
+                $query->where('alumno.fkuser', $user->id);
             }
 
-            return $query->orderBy('created_at')->orderBy('id_alumno');
+            return $query->orderBy('alumno.created_at')->orderBy('alumno.id_alumno');
         }
 
-        $query = MembresiaAlumno::with(['alumno.sexo', 'membresia']);
+        $query = MembresiaAlumno::query()
+            ->select([
+                'membresias_alumno.id_membresia_alumno',
+                'membresias_alumno.fkalumno',
+                'membresias_alumno.fkmem',
+                'membresias_alumno.fecha_inicio',
+                'membresias_alumno.fecha_fin',
+                'membresias_alumno.estado',
+            ])
+            ->with([
+                'alumno' => fn ($q) => $q->select(array_map(fn ($columna) => 'alumno.'.$columna, $columnasAlumno)),
+                'alumno.sexo:id_sexo,sexo_nombre',
+                'membresia:id_mem,mem_nombre',
+            ]);
 
         if ($filtros['alcance'] === self::ALCANCE_VENCEN) {
-            $query->whereDate('fecha_fin', '>=', $filtros['fecha_inicio'])->whereDate('fecha_fin', '<=', $filtros['fecha_fin']);
+            $query->where('membresias_alumno.fecha_fin', '>=', $filtros['fecha_inicio'])
+                ->where('membresias_alumno.fecha_fin', '<=', $filtros['fecha_fin']);
         } else {
             // Vigente al menos un día del periodo (incluye las que cruzan los límites).
-            $query->whereDate('fecha_inicio', '<=', $filtros['fecha_fin'])
-                ->whereDate('fecha_fin', '>=', $filtros['fecha_inicio']);
+            $query->where('membresias_alumno.fecha_inicio', '<=', $filtros['fecha_fin'])
+                ->where('membresias_alumno.fecha_fin', '>=', $filtros['fecha_inicio']);
         }
 
         if ($user->hasRole('Administrador')) {
-            if (! empty($filtros['sede'])) {
-                $query->whereHas('alumno', fn ($q) => $q->where('fksede', $filtros['sede']));
-            }
-            if (! empty($filtros['registrador'])) {
-                $query->whereHas('alumno', fn ($q) => $q->where('fkuser', $filtros['registrador']));
+            if (! empty($filtros['sede']) || ! empty($filtros['registrador'])) {
+                $query->whereHas('alumno', function ($q) use ($filtros) {
+                    if (! empty($filtros['sede'])) {
+                        $q->where('alumno.fksede', $filtros['sede']);
+                    }
+                    if (! empty($filtros['registrador'])) {
+                        $q->where('alumno.fkuser', $filtros['registrador']);
+                    }
+                });
             }
         } else {
             // Local y Redes: solo alumnos registrados por su propio usuario, sin excepción.
-            $query->whereHas('alumno', fn ($q) => $q->where('fkuser', $user->id));
+            $query->whereHas('alumno', fn ($q) => $q->where('alumno.fkuser', $user->id));
         }
 
-        return $query->orderBy('fecha_fin')->orderBy('id_membresia_alumno');
+        return $query->orderBy('membresias_alumno.fecha_fin')->orderBy('membresias_alumno.id_membresia_alumno');
     }
 
     /**

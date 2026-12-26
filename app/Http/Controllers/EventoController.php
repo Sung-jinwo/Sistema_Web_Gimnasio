@@ -46,7 +46,7 @@ class EventoController extends Controller
             ->orderBy('event_fecha')
             ->get();
 
-        return view('eventos.index', compact('eventos', 'sedes', 'metodos', 'estado', 'verPasados', 'eventosDisponibles'));
+        return $this->renderizarVista('eventos.index', compact('eventos', 'sedes', 'metodos', 'estado', 'verPasados', 'eventosDisponibles'));
     }
 
     public function store(Request $request)
@@ -133,7 +133,7 @@ class EventoController extends Controller
         $alumnos = Alumno::where('alum_estado', true)->orderBy('alum_nombre')->get();
         $cajaAbierta = (bool) $this->cashClosingService->cajaOperativaDe(auth()->id());
 
-        return view('eventos.show', compact('evento', 'metodos', 'alumnos', 'cajaAbierta'));
+        return $this->renderizarVista('eventos.show', compact('evento', 'metodos', 'alumnos', 'cajaAbierta'));
     }
 
     public function update(Request $request, Evento $evento)

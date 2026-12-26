@@ -228,7 +228,7 @@ class NotificationService
             $query->noLeidas();
         }
 
-        return $query->paginate(20);
+        return $query->paginate(20)->withQueryString();
     }
 
     public function contarNoLeidas(int $userId): int
