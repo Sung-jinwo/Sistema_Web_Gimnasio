@@ -38,7 +38,7 @@ class CobranzaController extends Controller
 
         $this->aplicarFiltrosVenta($query, $request);
 
-        return view('cobranza.index', [
+        return $this->renderizarVista('cobranza.index', [
             'ventas' => $query->orderBy('fecha_acordada')->orderByDesc('created_at')->paginate(15)->withQueryString(),
             'metodos' => MetodoPago::orderBy('metod_nombre')->get(),
             'sedes' => auth()->user()->hasRole('Administrador') ? Sede::orderBy('sede_nombre')->get() : collect(),
@@ -67,7 +67,7 @@ class CobranzaController extends Controller
             $query->whereHas('venta', fn ($q) => $q->where('fksede', $request->integer('sede')));
         }
 
-        return view('cobranza.vencidas', [
+        return $this->renderizarVista('cobranza.vencidas', [
             'cuotas' => $query->orderBy('fecha_acordada')->paginate(15)->withQueryString(),
         ]);
     }
@@ -105,7 +105,7 @@ class CobranzaController extends Controller
             });
         }
 
-        return view('cobranza.historial', [
+        return $this->renderizarVista('cobranza.historial', [
             'abonos' => $query->orderByDesc('fecha_abono')->paginate(15)->withQueryString(),
             'sedes' => auth()->user()->hasRole('Administrador') ? Sede::orderBy('sede_nombre')->get() : collect(),
         ]);

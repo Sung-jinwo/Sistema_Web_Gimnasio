@@ -158,7 +158,11 @@ class RegistroAsistenciaTest extends TestCase
 
     private function alumnoConMembresia(): Alumno
     {
-        $alumno = Alumno::factory()->create(['fksede' => $this->sede->id_sede, 'alum_estado' => true]);
+        $alumno = Alumno::factory()->create([
+            'fksede' => $this->sede->id_sede,
+            'alum_estado' => true,
+            'fecha_nac' => today()->subYears(25)->toDateString(),
+        ]);
         $this->asignarMembresia($alumno, today(), today()->addMonth());
 
         return $alumno;

@@ -30,7 +30,7 @@ class NotificationController extends Controller
             ]);
         }
 
-        return view('notificaciones.index', compact('notificaciones', 'totalNoLeidas'));
+        return $this->renderizarVista('notificaciones.index', compact('notificaciones', 'totalNoLeidas'));
     }
 
     public function marcarLeida($id)

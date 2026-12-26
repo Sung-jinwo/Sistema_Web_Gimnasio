@@ -56,7 +56,7 @@
             @endif
             <div class="flex flex-col sm:flex-row gap-3 pt-4">
                 <a :href="actual.url" target="_blank" rel="noopener" class="flex-1 min-h-[44px] px-4 py-2 text-center border border-gray-300 rounded-lg bg-white">Abrir en otra pestaña</a>
-                <a :href="actual.url + '&descargar=1'" class="flex-1 min-h-[44px] px-4 py-2 text-center bg-pink-600 text-white rounded-lg">Descargar archivo</a>
+                <a :href="actual.url + '&descargar=1'" data-no-loader class="flex-1 min-h-[44px] px-4 py-2 text-center bg-pink-600 text-white rounded-lg">Descargar archivo</a>
             </div>
         </div>
     </x-modal-form>

@@ -64,7 +64,7 @@ class SeguimientoController extends Controller
             ]);
         }
 
-        return view('seguimiento.index', compact('registros', 'sedes', 'empleados', 'tab', 'filtros'));
+        return $this->renderizarVista('seguimiento.index', compact('registros', 'sedes', 'empleados', 'tab', 'filtros'));
     }
 
     public function vencimientos(Request $request)

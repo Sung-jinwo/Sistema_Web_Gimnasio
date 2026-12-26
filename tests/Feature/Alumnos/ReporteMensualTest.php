@@ -209,7 +209,7 @@ class ReporteMensualTest extends TestCase
         $this->membresia($this->admin, '2026-05-01', '2026-05-31');
         $response = $this->actingAs($this->local)->get(route('alumnos.reporte', $this->params()))->assertOk();
         $id = $response->viewData('preview');
-        $this->assertCount(1, session('report_previews.'.$id.'.rows'));
+        $this->assertSame(1, app(\App\Services\ReportPreviewService::class)->obtener($id)['total']);
         foreach (['pdf', 'excel'] as $formato) {
             $this->get(route('reportes.preview.download', ['preview' => $id, 'formato' => $formato]))->assertOk();
         }
@@ -236,7 +236,7 @@ class ReporteMensualTest extends TestCase
                 $params = array_merge($periodo, ['alcance' => $alcance, 'columnas' => ['codigo']]);
                 $response = $this->actingAs($this->local)->get(route('alumnos.reporte', $params))->assertOk();
                 $this->assertSame($cantidad, $response->viewData('registros')->total(), json_encode($params));
-                $this->assertCount($cantidad, session('report_previews.'.$response->viewData('preview').'.rows'));
+                $this->assertSame($cantidad, app(\App\Services\ReportPreviewService::class)->obtener($response->viewData('preview'))['total']);
             }
         }
     }

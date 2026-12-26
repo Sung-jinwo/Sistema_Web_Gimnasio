@@ -77,6 +77,6 @@ class AuditService
             $query->whereDate('created_at', '<=', $filtros['fecha_fin']);
         }
 
-        return $query->orderByDesc('created_at')->paginate($perPage);
+        return $query->orderByDesc('created_at')->paginate($perPage)->withQueryString();
     }
 }

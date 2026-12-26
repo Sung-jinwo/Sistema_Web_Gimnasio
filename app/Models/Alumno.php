@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -18,6 +20,14 @@ class Alumno extends Model
     protected $guarded = [];
 
     public $timestamps = true;
+
+    #[Scope]
+    protected function visiblesPara(Builder $query, User $usuario): void
+    {
+        if (! $usuario->hasRole('Administrador')) {
+            $query->whereNotNull('alumno.fksede')->where('alumno.fksede', $usuario->fksede);
+        }
+    }
 
     // protected $fillable = [
     // 'alum_codigo',

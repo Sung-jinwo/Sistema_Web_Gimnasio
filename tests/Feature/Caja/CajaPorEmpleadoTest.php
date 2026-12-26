@@ -334,10 +334,10 @@ class CajaPorEmpleadoTest extends TestCase
             ->assertSessionHasErrors('error');
         $this->assertDatabaseCount('ventas', 0);
 
-        $this->get(route('ventas.index'))
+        $pagina = $this->get(route('ventas.index'))
             ->assertOk()
-            ->assertSee('Debes aperturar tu caja antes de registrar una venta.')
-            ->assertSee('modalProductos: true', false);
+            ->assertSee('Debes aperturar tu caja antes de registrar una venta.');
+        $this->assertTrue($this->configuracionDePagina($pagina)['modalProductos']);
 
         $caja = $this->abrirCajaPara($this->local1, $this->sede->id_sede);
 

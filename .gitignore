@@ -22,7 +22,9 @@
 # Herramientas temporales de auditoría y verificación local
 /tools/
 # Entregables generados de auditoría local
-/docs/
+/docs
+.interface-design
+.superpowers
 /docs/auditoria-bd-entrega.zip
 Homestead.json
 Homestead.yaml

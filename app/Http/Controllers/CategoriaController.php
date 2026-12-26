@@ -12,7 +12,7 @@ class CategoriaController extends Controller
     {
         abort_unless(auth()->user()->hasRole(['Administrador', 'Local', 'Redes']), 403);
 
-        return view('categorias.index', ['categorias' => Categoria::withCount('productos')->orderBy('cat_nombre')->paginate(15)]);
+        return $this->renderizarVista('categorias.index', ['categorias' => Categoria::withCount('productos')->orderBy('cat_nombre')->paginate(15)->withQueryString()]);
     }
 
     public function store(Request $request)

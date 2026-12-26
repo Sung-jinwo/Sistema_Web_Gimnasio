@@ -29,7 +29,7 @@ class ProductoController extends Controller
             $query->where('fkcategoria', $request->fkcategoria);
         }
 
-        $productos = $query->orderByDesc('updated_at')->paginate(12);
+        $productos = $query->orderByDesc('updated_at')->paginate(12)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($productos);
@@ -38,7 +38,7 @@ class ProductoController extends Controller
         $categorias = Categoria::where('cat_estado', true)->orderBy('cat_nombre')->get();
         $sedes = Sede::where('sede_estado', true)->orderBy('sede_nombre')->get();
 
-        return view('productos.index', compact('productos', 'categorias', 'sedes'));
+        return $this->renderizarVista('productos.index', compact('productos', 'categorias', 'sedes'));
     }
 
     public function create()

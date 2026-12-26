@@ -1,8 +1,9 @@
 @extends('layouts.app')
+@section('page-module', 'reportes')
 @section('page-title', 'Reportes')
 @section('page-subtitle', 'Elige, revisa y descarga los datos que necesitas')
 @section('content')
-<div class="space-y-3" x-data="{ configurarReporte: {{ $tipo && (! $preview || $errors->any()) ? 'true' : 'false' }}, columnas: @js(array_map('strval', old('columnas', request('columnas', [])))) }">
+<div class="space-y-3" x-data="{ configurarReporte: {{ $tipo && (! $preview || $errors->any()) ? 'true' : 'false' }}, columnas: @js(array_map('strval', old('columnas', request('columnas', [])))) }" @reporte-cargado.window="configurarReporte = false">
     <div class="bg-white p-3 sm:p-4 rounded-lg shadow-sm flex flex-col sm:flex-row sm:items-end gap-3">
     <form method="GET" action="{{ route('reportes.index') }}" class="flex-1">
         <label for="tipo_reporte" class="block text-sm font-medium text-gray-700 mb-1">Tipo de reporte</label>
@@ -14,7 +15,7 @@
     </div>
     @if($tipo)
     <x-modal-form show="configurarReporte" :title="'Configurar reporte de '.$tipos[$tipo]" subtitle="Elige los filtros y las columnas; después carga la tabla" size="4xl" headerColor="pink">
-    <form id="configurarReporteForm" method="GET" action="{{ route('reportes.index') }}" class="space-y-4">
+    <form id="configurarReporteForm" method="GET" action="{{ route('reportes.index') }}" data-reporte-form class="space-y-4">
         @if($errors->any())<div role="alert" class="p-3 rounded-lg bg-red-50 text-sm text-red-700">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
         <input type="hidden" name="tipo" value="{{ $tipo }}"><input type="hidden" name="cargar" value="1">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -50,6 +51,6 @@
     <x-slot:footer><div class="flex flex-col sm:flex-row gap-3"><button type="button" @click="configurarReporte = false" class="flex-1 min-h-[44px] px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Cancelar</button><button type="submit" form="configurarReporteForm" :disabled="columnas.length === 0" class="flex-1 min-h-[44px] px-5 py-2 bg-pink-600 text-white rounded-lg hover:bg-pink-700 disabled:opacity-50">Cargar vista previa</button></div></x-slot:footer>
     </x-modal-form>
     @endif
-    @if($preview)<x-report-preview :preview="$preview" :headings="$headings" :rows="$rows" />@else<div class="p-6 text-center text-gray-500 text-sm">Elige un reporte y sus columnas para mostrar la vista previa.</div>@endif
+    @include('reportes.partials.constructor')
 </div>
 @endsection

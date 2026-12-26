@@ -22,11 +22,11 @@ class CancellationController extends Controller
             $ventas->where('fksede', auth()->user()->fksede);
         }
         $ids = (clone $ventas)->select('id_venta');
-        $solicitudes = SolicitudCancelacion::with(['venta.alumno', 'devolucion.gasto'])->whereIn('fkventa', $ids)->latest()->paginate(15);
+        $solicitudes = SolicitudCancelacion::with(['venta.alumno', 'devolucion.gasto'])->whereIn('fkventa', $ids)->latest()->paginate(15)->withQueryString();
         $ventas = $ventas->where('estado_venta', '!=', 'anulado')->withSum('abonos as cobrado', 'monto')->withSum('abonos as recargo_cobrado', 'recargo')->get();
         $cajas = auth()->user()->hasRole('Administrador') ? Caja::with('usuario')->where('estado', 'abierta')->whereDate('fecha_operativa', CashClosingService::fechaOperativaActual())->get() : collect();
 
-        return view('cancelaciones.index', ['ventas' => $ventas, 'solicitudes' => $solicitudes, 'cajas' => $cajas, 'metodos' => MetodoPago::all()]);
+        return $this->renderizarVista('cancelaciones.index', ['ventas' => $ventas, 'solicitudes' => $solicitudes, 'cajas' => $cajas, 'metodos' => MetodoPago::all()]);
     }
 
     public function store(Request $request, CancellationService $service)

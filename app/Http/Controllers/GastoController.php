@@ -47,7 +47,7 @@ class GastoController extends Controller
             $query->whereDate('gas_fecha', '<=', $request->fecha_fin);
         }
 
-        $gastos = $query->orderByDesc('gas_fecha')->paginate(15);
+        $gastos = $query->orderByDesc('gas_fecha')->paginate(15)->withQueryString();
         $categorias = CategoriaGasto::all();
         $metodos = MetodoPago::orderByDesc('es_efectivo')->orderBy('metod_nombre')->get();
         $cajaPropiaAbierta = $this->cashClosingService->cajaOperativaDe(auth()->id());
@@ -57,7 +57,7 @@ class GastoController extends Controller
             return response()->json($gastos);
         }
 
-        return view('gastos.index', compact('gastos', 'categorias', 'metodos', 'cajaPropiaAbierta', 'bloqueoCaja'));
+        return $this->renderizarVista('gastos.index', compact('gastos', 'categorias', 'metodos', 'cajaPropiaAbierta', 'bloqueoCaja'));
     }
 
     public function store(GastoRequest $request)

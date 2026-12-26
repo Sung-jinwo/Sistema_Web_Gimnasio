@@ -34,13 +34,13 @@ class AsistenciaController extends Controller
             $query->whereDate('visi_fecha', $request->fecha);
         }
 
-        $asistencias = $query->orderByDesc('visi_fecha')->paginate(15);
+        $asistencias = $query->orderByDesc('visi_fecha')->paginate(15)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($asistencias);
         }
 
-        return view('asistencia.index', compact('asistencias'));
+        return $this->renderizarVista('asistencia.index', compact('asistencias'));
     }
 
     public function store(AsistenciaRequest $request)

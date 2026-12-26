@@ -11,35 +11,9 @@
 @endif
 
 @unless($soloErrores ?? false)
-@if(session('success'))
-    <script>
-        document.addEventListener('alpine:initialized', () => {
-            window.notify?.success(@js(session('success')));
-        });
-    </script>
-@endif
-
-@if(session('error'))
-    <script>
-        document.addEventListener('alpine:initialized', () => {
-            window.notify?.error(@js(session('error')));
-        });
-    </script>
-@endif
-
-@if(session('warning'))
-    <script>
-        document.addEventListener('alpine:initialized', () => {
-            window.notify?.warning(@js(session('warning')));
-        });
-    </script>
-@endif
-
-@if(session('info'))
-    <script>
-        document.addEventListener('alpine:initialized', () => {
-            window.notify?.info(@js(session('info')));
-        });
-    </script>
-@endif
+    @foreach(['success', 'error', 'warning', 'info'] as $tipo)
+        @if(session($tipo))
+            <span hidden data-flash-notification data-type="{{ $tipo }}" data-message="{{ session($tipo) }}"></span>
+        @endif
+    @endforeach
 @endunless

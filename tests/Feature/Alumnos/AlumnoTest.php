@@ -256,10 +256,12 @@ class AlumnoTest extends TestCase
             'editar' => 1,
         ]));
 
-        $this->followRedirects($response)
+        $pagina = $this->followRedirects($response)
             ->assertOk()
-            ->assertSee('Editar Alumno')
-            ->assertSee('showEditModal: true', false);
+            ->assertSee('Editar Alumno');
+        $configuracion = $this->configuracionDePagina($pagina);
+        $this->assertTrue($configuracion['editar']);
+        $this->assertSame($alumno->id_alumno, $configuracion['alumno']['id_alumno']);
     }
 
     public function test_edit_modal_is_not_nested_inside_freeze_modal(): void
@@ -273,7 +275,7 @@ class AlumnoTest extends TestCase
         $response = $this->actingAs($admin)->get("/alumnos/{$alumno->id_alumno}");
         $response->assertOk();
 
-        $document = new \DOMDocument();
+        $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
         $xpath = new \DOMXPath($document);
         $hiddenFreezeAncestors = $xpath->query(

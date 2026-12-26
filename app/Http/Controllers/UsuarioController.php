@@ -31,14 +31,14 @@ class UsuarioController extends Controller
             $query->where('estado', $request->estado);
         }
 
-        $usuarios = $query->orderByDesc('updated_at')->paginate(15);
+        $usuarios = $query->orderByDesc('updated_at')->paginate(15)->withQueryString();
         $roles = Role::orderBy('name')->pluck('name');
 
         if ($request->expectsJson()) {
             return response()->json($usuarios);
         }
 
-        return view('usuarios.index', compact('usuarios', 'roles'));
+        return $this->renderizarVista('usuarios.index', compact('usuarios', 'roles'));
     }
 
     public function store(UsuarioRequest $request)

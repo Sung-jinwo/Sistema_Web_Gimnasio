@@ -14,11 +14,7 @@ class MembresiaAlumnoPolicy
 
     public function view(User $user, MembresiaAlumno $membresiaAlumno): bool
     {
-        if ($user->hasRole('Administrador')) {
-            return true;
-        }
-
-        return $user->fksede === $membresiaAlumno->alumno->fksede;
+        return $user->puedeAccederASede($membresiaAlumno->alumno->fksede);
     }
 
     public function create(User $user): bool

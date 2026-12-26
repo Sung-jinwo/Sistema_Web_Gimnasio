@@ -47,14 +47,14 @@ class Sidebar extends Component
                 'label' => 'Alumnos',
                 'icon' => 'fa-users',
                 'route' => 'alumnos',
-                'roles' => ['Administrador', 'Local', 'Redes'],
+                'roles' => ['Administrador', 'Local', 'Redes', 'Asistencia'],
             ],
             [
                 'id' => 'asistencias',
                 'label' => 'Asistencia',
                 'icon' => 'fa-calendar-check',
                 'route' => 'asistencias',
-                'roles' => ['Administrador', 'Local', 'Asistencia'],
+                'roles' => ['Administrador', 'Local', 'Redes', 'Asistencia'],
             ],
             [
                 'id' => 'membresias',

@@ -1,11 +1,22 @@
 @extends('layouts.app')
+@section('page-module', 'alumno-ficha')
 
 @section('title', 'Ficha del alumno - SIGG')
 @section('page-title', 'Ficha del alumno')
-@section('page-subtitle', 'Información, membresías, pagos y asistencias')
+@section('page-subtitle', auth()->user()->can('membresias.ver') ? 'Información, membresías, pagos y asistencias' : 'Información y asistencias')
 
 @section('content')
-<div x-data="{ activeTab: 'info', accionesAbiertas: false, showEditModal: {{ request()->boolean('editar') || $errors->any() ? 'true' : 'false' }}, showTransferModal: false, transferMembresiaId: null, transferAlumnoDestino: '', transferSearch: '', alumnosTransferencia: @js(($alumnosTransferencia ?? collect())->values()), showPreviewModal: false, previewUrl: '', previewLoading: false, modalCongelar: false, urlCongelar: '', modalAjustar: false, urlAjustar: '', selectedAlumno: @js($alumno->toArray()), editUrl: @js(route('alumnos.update', $alumno->id_alumno)), openEditModal(){ this.selectedAlumno = @js($alumno->toArray()); this.showEditModal = true; }, closeEditModal(){ this.showEditModal = false; }, openTransferModal(id){ this.transferMembresiaId = id; this.transferAlumnoDestino = ''; this.transferSearch = ''; this.showTransferModal = true; }, openPreview(url){ this.previewLoading = true; this.previewUrl = ''; this.showPreviewModal = true; this.$nextTick(() => { this.previewUrl = url; }); }, closePreview(){ this.showPreviewModal = false; this.previewUrl = ''; this.previewLoading = false; } }" class="container mx-auto px-0 py-2 sm:px-4 sm:py-6">
+@php
+    $configuracionFicha = [
+        'editar' => request()->boolean('editar') || $errors->any(),
+        'alumno' => $alumno->toArray(),
+        'editarUrl' => route('alumnos.update', $alumno->id_alumno),
+        'transferenciaUrl' => route('alumnos.candidatos-transferencia', $alumno),
+        'activeTab' => in_array(request('tab'), ['info', 'asistencias', 'membresias', 'pagos', 'vigencia'], true) ? request('tab') : (request()->has('asistencias_page') ? 'asistencias' : (request()->has('pagos_page') ? 'pagos' : (request()->has('membresias_page') ? 'membresias' : (request()->has('vigencias_page') ? 'vigencia' : 'info')))),
+        'alumnosTransferencia' => ($alumnosTransferencia ?? collect())->values(),
+    ];
+@endphp
+<div data-page-config="{{ json_encode($configuracionFicha) }}" x-data="alumnoFicha" class="container mx-auto px-0 py-2 sm:px-4 sm:py-6">
     <div class="mb-3 sm:mb-6">
         <x-back-link :href="route('alumnos.index')">Volver al listado</x-back-link>
     </div>
@@ -42,6 +53,7 @@
             </div>
         </div>
 
+        @can('membresias.ver')
         <div class="border-t border-gray-100 px-4 py-3 sm:px-6">
             @php($telefono = preg_replace('/[^0-9]/', '', $alumno->alum_telefo ?? ''))
             <button type="button" @click="accionesAbiertas = !accionesAbiertas" class="flex min-h-[44px] w-full items-center justify-between rounded-lg bg-gray-50 px-3 text-sm font-semibold text-gray-700 sm:hidden" :aria-expanded="accionesAbiertas.toString()">
@@ -70,36 +82,46 @@
             </div>
         </div>
 
+        @endcan
+
         <div class="border-b border-gray-200">
             <div class="block lg:hidden px-4 py-3">
                 <select x-model="activeTab" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                     <option value="info">Información</option>
+                    @can('membresias.ver')
                     <option value="membresias">Membresía</option>
                     <option value="pagos">Pago</option>
+                    @endcan
                     <option value="asistencias">Asistencia</option>
+                    @can('membresias.ver')
                     <option value="vigencia">Vigencia</option>
+                    @endcan
                 </select>
             </div>
             <nav class="hidden lg:flex overflow-x-auto">
                 <button @click="activeTab = 'info'" :class="activeTab === 'info' ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="px-6 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition">
                     <i class="fas fa-info-circle mr-2"></i> Información
                 </button>
+                @can('membresias.ver')
                 <button @click="activeTab = 'membresias'" :class="activeTab === 'membresias' ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="px-6 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition">
                     <i class="fas fa-award mr-2"></i> Membresía
-                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $membresias->count() }}</span>
+                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $membresias instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $membresias->total() : $membresias->count() }}</span>
                 </button>
                 <button @click="activeTab = 'pagos'" :class="activeTab === 'pagos' ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="px-6 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition">
                     <i class="fas fa-money-bill mr-2"></i> Pago
-                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $pagos->count() }}</span>
+                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $pagos instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $pagos->total() : $pagos->count() }}</span>
                 </button>
+                @endcan
                 <button @click="activeTab = 'asistencias'" :class="activeTab === 'asistencias' ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="px-6 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition">
                     <i class="fas fa-calendar-check mr-2"></i> Asistencia
-                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $asistencias->count() }}</span>
+                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $asistencias instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $asistencias->total() : $asistencias->count() }}</span>
                 </button>
+                @can('membresias.ver')
                 <button @click="activeTab = 'vigencia'" :class="activeTab === 'vigencia' ? 'border-pink-500 text-pink-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="px-6 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition">
                     <i class="fas fa-snowflake mr-2"></i> Vigencia
-                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $vigencias->count() }}</span>
+                    <span class="ml-1 px-2 py-0.5 text-xs bg-pink-100 text-pink-600 rounded-full">{{ $vigencias instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $vigencias->total() : $vigencias->count() }}</span>
                 </button>
+                @endcan
             </nav>
         </div>
     </div>
@@ -155,7 +177,7 @@
             @endif
         </div>
 
-        @php($congelamientosAlumno = $vigencias->flatMap->congelamientos)
+        @php($congelamientosAlumno = ($vigencias instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $vigencias->getCollection() : $vigencias)->flatMap->congelamientos)
         @if($congelamientosAlumno->isNotEmpty())
         <div class="mt-6 bg-white rounded-lg shadow-sm overflow-hidden">
             <div class="p-6 border-b border-gray-200 flex items-center gap-2">
@@ -193,6 +215,7 @@
         @endif
     </div>
 
+    @can('membresias.ver')
     <div x-show="activeTab === 'membresias'" class="bg-white rounded-lg shadow-sm overflow-hidden">
         <div class="p-6 border-b border-gray-200 flex justify-between items-center">
             <h2 class="text-lg font-bold text-gray-900">Historial de Membresía</h2>
@@ -281,6 +304,7 @@
                 <p class="text-sm text-gray-500">No hay membresías registradas.</p>
             @endforelse
         </div>
+        <div class="p-4">{{ $membresias->links() }}</div>
     </div>
 
     <div x-show="activeTab === 'pagos'" class="bg-white rounded-lg shadow-sm overflow-hidden">
@@ -343,7 +367,10 @@
                 <p class="text-sm text-gray-500">No hay pagos registrados.</p>
             @endforelse
         </div>
+        <div class="p-4">{{ $pagos->links() }}</div>
     </div>
+
+    @endcan
 
     <div x-show="activeTab === 'asistencias'" class="bg-white rounded-lg shadow-sm overflow-hidden">
         <div class="p-6 border-b border-gray-200">
@@ -383,8 +410,10 @@
                 <p class="text-sm text-gray-500">No hay asistencias registradas.</p>
             @endforelse
         </div>
+        <div class="p-4">{{ $asistencias->links() }}</div>
     </div>
 
+    @can('membresias.ver')
     <div x-show="activeTab === 'vigencia'" class="space-y-5">
         @php($servicioVigencia = app(App\Services\CongelamientoService::class))
         @forelse($vigencias as $vigencia)
@@ -469,6 +498,7 @@
         @empty
             <div class="bg-white rounded-lg shadow-sm p-12 text-center text-gray-500">Sin membresías registradas.</div>
         @endforelse
+        {{ $vigencias->links() }}
     </div>
 
     <x-modal-form show="modalCongelar" title="Congelar membresía" subtitle="El vencimiento se extiende por los días programados" size="md">
@@ -524,10 +554,13 @@
         </form>
     </x-modal-form>
 
+    @endcan
+
     @can('update', $alumno)
         @include('alumnos.edit')
     @endcan
 
+    @can('membresias.ver')
     <x-modal-form show="showPreviewModal" title="Vista previa del documento" subtitle="Revisa antes de enviar" icon='<i class="fas fa-file-pdf text-white"></i>' size="full" headerColor="pink" class="modal-preview-documento">
         <div class="flex h-full min-h-0 flex-col gap-3">
             <div class="relative min-h-0 flex-1">
@@ -544,21 +577,24 @@
         </div>
     </x-modal-form>
 
+    @endcan
+
     @if(auth()->user()->hasRole('Administrador'))
     <x-modal-form show="showTransferModal" title="Transferir membresía" subtitle="Transfiere los días restantes a otro alumno" icon='<i class="fas fa-exchange-alt text-white"></i>' size="sm" headerColor="pink">
         <form method="POST" :action="`{{ url('/alumnos/'.$alumno->id_alumno.'/membresias') }}/${transferMembresiaId}/transferir`" class="space-y-4">
             @csrf
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Buscar alumno por DNI o nombre <span class="text-red-500">*</span></label>
-                <input type="text" x-model="transferSearch" placeholder="Ej: 12345678 o Juan" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
+                <input type="text" x-model="transferSearch" @input.debounce.300ms="buscarTransferencia()" placeholder="Ej: 12345678 o Juan" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent">
                 <div x-show="transferSearch.length >= 2" class="mt-2 max-h-40 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50">
-                    <template x-for="a in alumnosTransferencia.filter(x => (String(x.alum_numDoc||'')+ ' ' + (x.alum_nombre||'') + ' ' + (x.alum_apellido||'')).toLowerCase().includes(transferSearch.toLowerCase()))" :key="a.id_alumno">
+                    <template x-for="a in alumnosTransferencia" :key="a.id_alumno">
                         <button type="button" @click="transferAlumnoDestino = a.id_alumno; transferSearch = (a.alum_nombre||'') + ' ' + (a.alum_apellido||'') + ' - ' + (a.alum_numDoc||'')" class="block w-full px-3 py-2 text-left text-sm hover:bg-pink-50 border-b border-gray-100 last:border-0">
                             <span class="font-medium text-gray-900" x-text="(a.alum_nombre||'') + ' ' + (a.alum_apellido||'')"></span>
                             <span class="text-xs text-gray-500" x-text="' · DNI ' + (a.alum_numDoc||'')"></span>
                         </button>
                     </template>
-                    <p x-show="alumnosTransferencia.filter(x => (String(x.alum_numDoc||'')+ ' ' + (x.alum_nombre||'') + ' ' + (x.alum_apellido||'')).toLowerCase().includes(transferSearch.toLowerCase())).length === 0" class="px-3 py-2 text-sm text-gray-500">Sin resultados.</p>
+                    <p role="status" x-show="transferCargando">Buscando…</p><p role="alert" x-show="transferError" x-text="transferError"></p>
+                    <p x-show="!transferCargando && !transferError && alumnosTransferencia.length === 0" class="px-3 py-2 text-sm text-gray-500">Sin resultados.</p>
                 </div>
                 <p x-show="transferSearch.length > 0 && transferSearch.length < 2" class="mt-2 text-xs text-gray-500">Ingrese al menos 2 caracteres.</p>
                 <input type="hidden" name="alumno_destino_id" :value="transferAlumnoDestino" required>

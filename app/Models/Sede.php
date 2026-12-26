@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,6 +18,14 @@ class Sede extends Model
     protected $guarded = [];
 
     public $timestamps = true;
+
+    #[Scope]
+    protected function accesiblesPara(Builder $query, User $usuario): void
+    {
+        if (! $usuario->hasRole('Administrador')) {
+            $query->where('id_sede', $usuario->fksede);
+        }
+    }
 
     public function alumnos()
     {

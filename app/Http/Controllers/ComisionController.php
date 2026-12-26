@@ -61,7 +61,7 @@ class ComisionController extends Controller
             ->selectRaw('SUM(comision_final) as total_final')
             ->groupBy('fkuser')
             ->orderByDesc('total_final')
-            ->paginate(15)
+            ->paginate(15)->withQueryString()
             ->withQueryString();
 
         $empleadosPagina = $gruposEmpleados->getCollection()->pluck('fkuser');
@@ -93,7 +93,7 @@ class ComisionController extends Controller
         $empleados = User::whereHas('comisiones')->orderBy('name')->get(['id', 'name']);
         $metodosPago = \App\Models\MetodoPago::orderBy('metod_nombre')->get(['id_metod', 'metod_nombre']);
 
-        return view('comisiones.index', compact('gruposEmpleados', 'resumen', 'empleados', 'metodosPago'));
+        return $this->renderizarVista('comisiones.index', compact('gruposEmpleados', 'resumen', 'empleados', 'metodosPago'));
     }
 
     public function misComisiones(Request $request)
@@ -105,7 +105,7 @@ class ComisionController extends Controller
             $query->where('estado', $request->estado);
         }
 
-        $comisiones = $query->orderByDesc('created_at')->paginate(15);
+        $comisiones = $query->orderByDesc('created_at')->paginate(15)->withQueryString();
 
         $resumen = [
             'esperando_cobro' => (clone $query)->where('estado', Comision::ESTADO_ESPERANDO_PAGO)->sum('comision_base'),
@@ -121,7 +121,7 @@ class ComisionController extends Controller
             ]);
         }
 
-        return view('comisiones.mis_comisiones', compact('comisiones', 'resumen'));
+        return $this->renderizarVista('comisiones.mis_comisiones', compact('comisiones', 'resumen'));
     }
 
     public function show($id)
@@ -147,7 +147,7 @@ class ComisionController extends Controller
             ]);
         }
 
-        return view('comisiones.show', compact('comision', 'calculo', 'metodosPago', 'comisionesDelDia'));
+        return $this->renderizarVista('comisiones.show', compact('comision', 'calculo', 'metodosPago', 'comisionesDelDia'));
     }
 
     public function aprobar(Request $request, $id)

@@ -18,13 +18,13 @@ class SedeController extends Controller
                 ->orWhere('sede_direccion', 'like', "%{$search}%");
         }
 
-        $sedes = $query->orderBy('sede_nombre')->paginate(10);
+        $sedes = $query->orderBy('sede_nombre')->paginate(10)->withQueryString();
 
         if ($request->expectsJson()) {
             return response()->json($sedes);
         }
 
-        return view('sedes.index', compact('sedes'));
+        return $this->renderizarVista('sedes.index', compact('sedes'));
     }
 
     public function store(SedeRequest $request)

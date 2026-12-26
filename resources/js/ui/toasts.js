@@ -1,4 +1,4 @@
-function toastManager() {
+export function toastManager() {
     return {
         toasts: [],
         counter: 0,
@@ -41,31 +41,19 @@ function toastManager() {
     };
 }
 
-// Helper global para mostrar notificaciones
-window.notify = {
-    success: (message, duration = 3000) => {
-        window.dispatchEvent(new CustomEvent('notify', { 
-            detail: { message, type: 'success', duration } 
-        }));
-    },
-    error: (message, duration = 3000) => {
-        window.dispatchEvent(new CustomEvent('notify', { 
-            detail: { message, type: 'error', duration } 
-        }));
-    },
-    warning: (message, duration = 3000) => {
-        window.dispatchEvent(new CustomEvent('notify', { 
-            detail: { message, type: 'warning', duration } 
-        }));
-    },
-    info: (message, duration = 3000) => {
-        window.dispatchEvent(new CustomEvent('notify', { 
-            detail: { message, type: 'info', duration } 
-        }));
-    },
-    loading: (message) => {
-        window.dispatchEvent(new CustomEvent('notify', { 
-            detail: { message, type: 'loading', duration: 0 } 
-        }));
-    }
-};
+
+export function inicializarNotificaciones(Alpine) {
+    Alpine.data('toastManager', toastManager);
+    window.notify = Object.fromEntries(['success', 'error', 'warning', 'info', 'loading'].map(type => [
+        type,
+        (message, duration = type === 'loading' ? 0 : 3000) => window.dispatchEvent(new CustomEvent('notify', {
+            detail: { message, type, duration },
+        })),
+    ]));
+
+    document.addEventListener('alpine:initialized', () => {
+        document.querySelectorAll('[data-flash-notification]').forEach(element => {
+            window.notify[element.dataset.type]?.(element.dataset.message);
+        });
+    }, { once: true });
+}

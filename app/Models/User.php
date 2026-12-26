@@ -60,6 +60,12 @@ class User extends Authenticatable
         return $this->belongsTo(Sede::class, 'fksede', 'id_sede');
     }
 
+    public function puedeAccederASede(?int $sedeId): bool
+    {
+        return $this->hasRole('Administrador')
+            || ($this->fksede !== null && $sedeId !== null && (int) $this->fksede === $sedeId);
+    }
+
     public static function withRolesAdminAndEmpleado()
     {
         return self::whereIn('rol', [self::ROL_ADMIN, self::ROL_EMPLEDO_LOCAL, self::ROL_REDES])->get();

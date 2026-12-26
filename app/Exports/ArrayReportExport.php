@@ -2,23 +2,32 @@
 
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\FromArray;
+use Generator;
+use Maatwebsite\Excel\Concerns\FromGenerator;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ArrayReportExport implements FromArray, ShouldAutoSize, WithHeadings, WithStrictNullComparison, WithStyles
+class ArrayReportExport implements FromGenerator, ShouldAutoSize, WithHeadings, WithStrictNullComparison, WithStyles
 {
+    /**
+     * @param  array<int, string>  $headings
+     * @param  iterable<int, array<int, mixed>>|callable():iterable  $rows
+     */
     public function __construct(
         protected array $headings,
-        protected array $rows,
+        protected $rows,
     ) {}
 
-    public function array(): array
+    public function generator(): Generator
     {
-        return $this->rows;
+        $rows = is_callable($this->rows) ? ($this->rows)() : $this->rows;
+
+        foreach ($rows as $row) {
+            yield $row;
+        }
     }
 
     public function headings(): array

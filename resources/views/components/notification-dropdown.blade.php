@@ -1,5 +1,5 @@
-<div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative">
-    <button type="button" @click="open = !open" aria-label="Notificaciones" :aria-expanded="open.toString()" aria-controls="notificaciones-menu" class="relative inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-pink-600">
+<div x-data="notificationMenu" data-url="{{ route('notificaciones.no-leidas') }}" data-leida-url="{{ route('notificaciones.leida', '__ID__') }}" @keydown.escape.window="open = false" class="relative">
+    <button type="button" @click="alternar()" aria-label="Notificaciones" :aria-expanded="open.toString()" aria-controls="notificaciones-menu" class="relative inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-pink-600">
         <i class="fas fa-bell text-xl"></i>
         @if($totalNoLeidas > 0)
             <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
@@ -32,33 +32,23 @@
         </div>
 
         <div class="min-h-0 max-h-96 overflow-y-auto">
-            @forelse($notificaciones as $notificacion)
-                <div class="p-3 border-b border-gray-100 hover:bg-gray-50">
-                    <div class="flex items-start gap-3">
-                        <div class="flex-shrink-0">
-                            <div class="w-8 h-8 rounded-full bg-{{ $notificacion->color }}-100 flex items-center justify-center">
-                                <i class="fas {{ $notificacion->icono }} text-{{ $notificacion->color }}-600 text-sm"></i>
-                            </div>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-sm font-medium text-gray-900">{{ $notificacion->titulo }}</p>
-                            <p class="text-xs text-gray-600 mt-1">{{ $notificacion->mensaje }}</p>
-                            <p class="text-xs text-gray-400 mt-1">{{ $notificacion->fecha_formato }}</p>
-                        </div>
-                        <form action="{{ route('notificaciones.leida', $notificacion->id_notificacion) }}" method="POST" class="flex-shrink-0">
-                            @csrf
-                            <button type="submit" class="text-gray-400 hover:text-gray-600" title="Marcar como leída">
-                                <i class="fas fa-check text-xs"></i>
-                            </button>
-                        </form>
+            <p x-show="cargando" role="status" class="p-6 text-center text-sm text-gray-500">Cargando notificaciones…</p>
+            <div x-show="error" class="p-3 text-sm text-red-700" role="alert"><span x-text="error"></span><button type="button" @click="cargar()" class="ml-2 underline">Reintentar</button></div>
+            <template x-for="aviso in notificaciones" :key="aviso.id_notificacion">
+                <div class="p-3 border-b border-gray-100 flex items-start gap-3 hover:bg-gray-50">
+                    <i class="fas fa-bell mt-1 text-pink-600" aria-hidden="true"></i>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-medium text-gray-900" x-text="aviso.titulo"></p>
+                        <p class="text-xs text-gray-600 mt-1 break-words" x-text="aviso.mensaje"></p>
+                        <p class="text-xs text-gray-400 mt-1" x-text="aviso.fecha_formato"></p>
                     </div>
+                    <form :action="$el.closest('[data-leida-url]').dataset.leidaUrl.replace('__ID__', aviso.id_notificacion)" method="POST">
+                        @csrf
+                        <button type="submit" class="inline-flex h-11 w-11 items-center justify-center text-gray-500 hover:text-pink-600" aria-label="Marcar como leída"><i class="fas fa-check" aria-hidden="true"></i></button>
+                    </form>
                 </div>
-            @empty
-                <div class="p-6 text-center text-gray-500">
-                    <i class="fas fa-bell-slash text-3xl mb-2"></i>
-                    <p class="text-sm">No tienes notificaciones</p>
-                </div>
-            @endforelse
+            </template>
+            <p x-show="!cargando && !error && notificaciones.length === 0" class="p-6 text-center text-sm text-gray-500">No tienes notificaciones</p>
         </div>
 
         <div class="shrink-0 p-3 border-t border-gray-200">
